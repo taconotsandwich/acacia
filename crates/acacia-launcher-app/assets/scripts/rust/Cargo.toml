@@ -8,10 +8,13 @@ publish = false
 acacia-launcher = { path = "../../../../acacia-launcher" }
 acacia-core = { path = "../../../../acacia-core" }
 acacia-script-rs = { path = "../../../../acacia-script-rs" }
-acacia-ui = { path = "../../../../acacia-ui" }
+acacia-ui-script = { path = "../../../../acacia-ui-script" }
+acacia-ui-core = { path = "../../../../acacia-ui-core" }
+acacia-ui-mount = { path = "../../../../acacia-ui-mount" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 
 [dev-dependencies]
+acacia-ui = { path = "../../../../acacia-ui" }
 acacia-test = { path = "../../../../acacia-test" }
 acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }
 pollster.workspace = true

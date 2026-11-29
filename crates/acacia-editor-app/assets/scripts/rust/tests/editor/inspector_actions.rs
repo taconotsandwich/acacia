@@ -11,7 +11,7 @@ pub(super) fn row_point(
     let element = fields::element(app, entity, row, id);
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [
         rect.x + rect.width.get() / 2.0,
@@ -243,10 +243,14 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
     thread.stop().unwrap();
 }
 
-fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui::UiActionSource {
+fn named_source(
+    app: &App,
+    entity: acacia_core::Entity,
+    id: &str,
+) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::UiActionSource::new(
+    acacia_ui_mount::UiActionSource::new(
         document,
         document
             .resolve(document.element_handle(id).unwrap())
@@ -300,7 +304,7 @@ fn inspector_offers_the_enable_check_only_on_enableable_components() {
         let check = fields::element(&app, entity, &row, "field-section-enabled");
         let store = app.world.resource::<UiDocumentStore>();
         assert_eq!(
-            acacia_ui::presentation_visible(store.get(entity).unwrap(), check).unwrap(),
+            acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), check).unwrap(),
             offered,
             "{component}"
         );
@@ -413,7 +417,7 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
         let handle = fields::element(&app, entity, &row, "field-value");
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(handle).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(handle).unwrap())
     };
     type_field(&mut app, entity, &source, "9");
     submit_field(&mut app, entity, source);
@@ -483,10 +487,11 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
         let shown = |id: &str| {
             let element = fields::element(app, entity, &header, id);
             assert!(
-                acacia_ui::presentation_visible(document, element).unwrap(),
+                acacia_ui_mount::presentation_visible(document, element).unwrap(),
                 "{id}"
             );
-            let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+            let rect =
+                acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             (rect.x, rect.x + rect.width.get())
         };
         let mark = shown("field-modified");

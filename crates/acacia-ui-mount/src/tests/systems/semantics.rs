@@ -1,0 +1,104 @@
+// What a mounted document means to a reader that cannot see it.
+//
+// The tree is derived from the same mounted state the pointer and keyboard
+// paths drive, so these build a real canvas, drive it the ordinary way, and
+// then read what the derivation made of it.
+
+use crate::semantics::UiSemanticRole;
+
+#[test]
+fn what_an_element_is_decides_the_role_it_reports() {
+    let (mut world, entity) = input_canvas(ROLE_DOC, 200, 200);
+    let tree = semantics(&mut world, entity);
+
+    // The mounted root is the document, and every other node hangs under it.
+    let root = tree.root.expect("a mounted document has a root");
+    assert_eq!(
+        tree.get(root).map(|node| node.role),
+        Some(UiSemanticRole::Document)
+    );
+    assert!(tree.iter().skip(1).all(|node| node.parent.is_some()));
+
+    // An element that carries only text is what a reader announces, whatever
+    // its tag; the box that merely arranges other elements is a group.
+    let greeting = named(&tree, "Hello");
+    assert_eq!(greeting.role, UiSemanticRole::Label);
+    assert_eq!(greeting.bounds[2], 80.0, "the width layout settled on");
+    assert_eq!(greeting.bounds[3], 20.0, "the height layout settled on");
+
+    assert_eq!(named(&tree, "Go").role, UiSemanticRole::Button);
+    assert_eq!(named(&tree, "the logo").role, UiSemanticRole::Image);
+
+    let nested = named(&tree, "nested");
+    let row = tree
+        .get(nested.parent.expect("the span has a parent"))
+        .expect("its parent is in the tree");
+    assert_eq!(row.role, UiSemanticRole::Group);
+    assert_eq!(row.children, vec![nested.id], "children in document order");
+}
+
+#[test]
+fn identity_is_the_handle_every_other_surface_uses() {
+    let (mut world, entity) = input_canvas(ROLE_DOC, 200, 200);
+    let tree = semantics(&mut world, entity);
+    let handle = canvas(&world, entity)
+        .element_handle("greeting")
+        .expect("the document addresses this element");
+
+    let greeting = node_index(&world, entity, "#greeting");
+    assert_eq!(named(&tree, "Hello").id, handle);
+    assert_eq!(tree.get(handle).map(|node| node.node), Some(greeting));
+}
+
+#[test]
+pub(super) fn an_author_states_the_meaning_the_engine_cannot_derive() {
+    crate::test_support::systems::an_author_states_the_meaning_the_engine_cannot_derive();
+}
+
+#[test]
+fn a_role_name_the_engine_does_not_publish_leaves_the_derived_one() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+</style></head><body><button accessibility-role="banner">Go</button></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let tree = semantics(&mut world, entity);
+
+    assert_eq!(named(&tree, "Go").role, UiSemanticRole::Button);
+}
+
+#[test]
+pub(super) fn only_what_the_runtime_can_carry_out_is_offered() {
+    crate::test_support::systems::only_what_the_runtime_can_carry_out_is_offered();
+}
+
+#[test]
+pub(super) fn hidden_elements_are_not_announced_and_a_visible_descendant_returns() {
+    crate::test_support::systems::hidden_elements_are_not_announced_and_a_visible_descendant_returns();
+}
+
+#[test]
+fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
+    let (mut world, entity) = input_canvas(ROLE_DOC, 200, 200);
+    ui_semantics_system(&mut world);
+    assert!(
+        !canvas(&world, entity).any_dirty(DirtyFlags::SEMANTICS_DIRTY),
+        "the pass clears the damage it consumed"
+    );
+
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(entity).expect("the canvas is mounted");
+        assert!(
+            !state.refresh_semantics(),
+            "a settled canvas derives nothing again"
+        );
+
+        // A mounted write stales it, whatever else the write costs.
+        let greeting = state.find_authored_node("greeting").expect("authored");
+        assert_eq!(state.write_text_at(greeting, "Goodbye"), Ok(true));
+        assert!(state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
+    }
+
+    let tree = semantics(&mut world, entity);
+    assert_eq!(named(&tree, "Goodbye").role, UiSemanticRole::Label);
+}

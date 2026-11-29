@@ -12,14 +12,14 @@ pub(super) fn rect(
         document
             .collection_item_handle(
                 document.element_handle("assets").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 id,
             )
             .unwrap()
     } else {
         document.element_handle(id).unwrap()
     };
-    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
 fn click_item(app: &mut App, entity: acacia_core::Entity, key: &str) {
@@ -40,11 +40,11 @@ fn click_folder(app: &mut App, entity: acacia_core::Entity, key: &str) {
         let element = document
             .collection_item_handle(
                 document.element_handle("folders").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 "folder-row",
             )
             .unwrap();
-        acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+        acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
     };
     let point = [
         rect.x + rect.width.get() / 2.0,
@@ -95,7 +95,7 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("asset-filter").unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
     };
     let point = menus::point(&app, entity, "asset-filter", None);
     click_at(&mut app, point);
@@ -117,18 +117,19 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
-            !acacia_ui::presentation_collection(
+            !acacia_ui_mount::presentation_collection(
                 document,
                 acacia_ui_api::UiCollectionId::from_name("assets")
             )
             .unwrap()
             .iter()
-            .any(|row| row.key == acacia_ui::UiSelectionKey::Text(format!("asset:{}", asset.id)))
+            .any(|row| row.key
+                == acacia_ui_mount::UiSelectionKey::Text(format!("asset:{}", asset.id)))
         );
     }
     // A filtered browser lists matching assets alone, never folder tiles.
     assert!(!super::activity::rows(&app, entity, "assets").iter().any(
-        |row| matches!(&row.key, acacia_ui::UiSelectionKey::Text(key) if key.starts_with("folder:"))
+        |row| matches!(&row.key, acacia_ui_mount::UiSelectionKey::Text(key) if key.starts_with("folder:"))
     ));
     type_field(&mut app, entity, &input, "");
     run_until_idle(&mut app);
@@ -323,7 +324,7 @@ fn zoom(thread: &SessionThread) -> f32 {
     thread.handle().read().snapshot.presentation.assets.zoom()
 }
 
-fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui::UiActionSource {
+fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
     let point = menus::point(app, entity, "asset-zoom", None);
     click_at(app, point);
     click_at(app, point);
@@ -335,14 +336,14 @@ fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui::UiA
         Some(document.resolve(field).unwrap())
     );
     assert_eq!(
-        acacia_ui::presentation_binding(
+        acacia_ui_mount::presentation_binding(
             document,
             acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"),
         )
         .unwrap(),
-        Some(acacia_ui::UiBindingValue::Boolean(true)),
+        Some(acacia_ui_mount::UiBindingValue::Boolean(true)),
     );
-    acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
 }
 
 #[test]
@@ -468,12 +469,12 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui::presentation_binding(
+        acacia_ui_mount::presentation_binding(
             document,
             acacia_ui_api::UiBindingId::from_name("asset-zoom-editing")
         )
         .unwrap(),
-        Some(acacia_ui::UiBindingValue::Boolean(false)),
+        Some(acacia_ui_mount::UiBindingValue::Boolean(false)),
     );
     drop(store);
     app.shutdown().unwrap();
@@ -486,7 +487,7 @@ fn entry(app: &App, entity: acacia_core::Entity, key: &str) -> acacia_ui_api::Ui
     document
         .collection_item_handle(
             document.element_handle("assets").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             "asset-entry",
         )
         .unwrap()

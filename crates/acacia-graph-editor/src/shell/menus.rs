@@ -4,8 +4,8 @@ use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;

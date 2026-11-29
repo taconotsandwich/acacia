@@ -12,15 +12,26 @@ use acacia_gpu::{
 };
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
-use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
-use acacia_ui::systems::*;
-use acacia_ui::{
-    UiDocumentStore, UiElementId, UiElementImage, UiElementImages, set_element_image,
-    ui_element_image_pump, ui_element_image_system,
-};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::{UiDrawList, UiDynamicFramePumps, UiDynamicImageSources};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use {
+    acacia_ui_api::UiElementId,
+    acacia_ui_mount::{
+        UiDocumentStore, UiElementImage, UiElementImages, set_element_image, ui_element_image_pump,
+        ui_element_image_system,
+    },
+};
+use {
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
+    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
+};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 

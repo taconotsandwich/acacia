@@ -11,8 +11,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_script::UiActionEvent;
 
 use super::{
     Graph,

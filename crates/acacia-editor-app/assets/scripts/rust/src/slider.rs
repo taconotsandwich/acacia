@@ -1,4 +1,3 @@
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
     UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
@@ -8,6 +7,7 @@ use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowMouseButton};
 
 use crate::{elements::Elements, presentation};
@@ -333,7 +333,7 @@ pub fn paint_value(
         if let Some(element) = element(&format!("{id}-{suffix}")) {
             commands.set(
                 element,
-                acacia_ui::longhand_id(property).unwrap(),
+                acacia_ui_style::longhand_id(property).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),

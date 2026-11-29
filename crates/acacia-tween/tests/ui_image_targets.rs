@@ -9,8 +9,8 @@ use acacia_ecs::World;
 use acacia_tween::{
     TweenClip, TweenClock, TweenPlugin, TweenPreview, TweenTarget, TweenUpdatePhase, runtime,
 };
-use acacia_ui::UiDocumentStore;
 use acacia_ui_api::UiElementId;
+use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_style::{BackgroundPositionAxis as Axis, CssProperty, LengthPercentage as Length};
 use glam::Vec2;
 

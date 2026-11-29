@@ -1,11 +1,11 @@
 use std::fmt::Write;
 
 use crate::graph_projection::{GraphRect, MinimapTransform, minimap_transform};
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{
     UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData,
     UiTransformList, UiTransformOp, UiTransformOpData, UiTransformScale,
 };
+use acacia_ui_script::UiPresentationCommands;
 
 pub(super) fn length(
     commands: &mut UiPresentationCommands,
@@ -15,7 +15,7 @@ pub(super) fn length(
 ) {
     commands.set(
         element,
-        acacia_ui::longhand_id(name).unwrap(),
+        acacia_ui_style::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::px(value),
         )),
@@ -30,7 +30,7 @@ pub(super) fn percent(
 ) {
     commands.set(
         element,
-        acacia_ui::longhand_id(name).unwrap(),
+        acacia_ui_style::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
             UiLengthPercentage::percent(value),
         )),
@@ -56,7 +56,7 @@ pub(super) fn color(
 ) {
     commands.set(
         element,
-        acacia_ui::longhand_id(name).unwrap(),
+        acacia_ui_style::longhand_id(name).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::Color(
             color.map(|channel| f32::from(channel) / 255.0),
         )),
@@ -84,7 +84,11 @@ pub(super) fn transform(
             operations,
         }))
     });
-    commands.set(element, acacia_ui::longhand_id("transform").unwrap(), value);
+    commands.set(
+        element,
+        acacia_ui_style::longhand_id("transform").unwrap(),
+        value,
+    );
 }
 
 /// Slint's minimap fit: `region` centred in the frame less its 6 px pad,

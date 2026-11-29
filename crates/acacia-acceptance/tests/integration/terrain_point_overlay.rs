@@ -22,11 +22,11 @@ use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain_editor as _;
-use acacia_ui::{UiActionSource, UiActionStream, UiDocumentStore};
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
     UiPropertyId, UiValue,
 };
+use acacia_ui_mount::{UiActionSource, UiActionStream, UiDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
@@ -59,13 +59,13 @@ fn window_focus(app: &mut App, focused: bool) {
 fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui::UiActionSource,
+    source: &acacia_ui_mount::UiActionSource,
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
@@ -81,7 +81,11 @@ fn type_field(
     run_until_idle(app);
 }
 
-fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::UiActionSource) {
+fn submit_field(
+    app: &mut App,
+    entity: acacia_core::Entity,
+    source: acacia_ui_mount::UiActionSource,
+) {
     finish_field(
         app,
         entity,
@@ -93,10 +97,10 @@ fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui::U
 fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: acacia_ui::UiActionSource,
+    source: acacia_ui_mount::UiActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     assert!(stream.push(
         entity,
@@ -312,7 +316,7 @@ impl PointEditor {
     fn text(&self, id: &str) -> String {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(canvas).unwrap(), source.element).unwrap()
+        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), source.element).unwrap()
     }
 
     fn clear_undo(&mut self) {

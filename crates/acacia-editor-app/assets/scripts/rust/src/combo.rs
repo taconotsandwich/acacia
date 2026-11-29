@@ -1,5 +1,5 @@
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 /// A combo field's option list, which opens under the field as Slint's
 /// combo list does.
@@ -52,7 +52,7 @@ impl ComboList {
         for (name, value) in [("width", width.max(120.0)), ("height", height)] {
             commands.set(
                 popup,
-                acacia_ui::longhand_id(name).unwrap(),
+                acacia_ui_style::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::px(value),
                 )),

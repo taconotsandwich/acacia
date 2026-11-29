@@ -9,9 +9,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_controls::field::FieldEvent;
+use acacia_ui_script::UiActionEvent;
 
 use super::{Edit, Inspector, commit};
 

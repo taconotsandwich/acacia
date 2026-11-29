@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_ui::UiDocumentStore;
+use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame,
 };

@@ -91,7 +91,8 @@ fn rect(
     element: UiElementId,
 ) -> acacia_ui_api::UiElementRect {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        .unwrap()
 }
 
 /// A component's icon is a project image the thumbnail pipeline draws in its
@@ -174,7 +175,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
 #[test]
@@ -190,7 +191,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .unwrap();
     let snapshot = app
         .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>();
+        .resource::<acacia_ui_script::UiPresentationSnapshot>();
     assert_eq!(
         snapshot.element(fields).unwrap().scroll_extent_x.get(),
         0.0,
@@ -211,10 +212,12 @@ fn the_bottom_of_a_section_header_receives_clicks() {
         document
             .write_style(
                 fields,
-                acacia_ui::longhand_id("max-height").unwrap(),
-                &acacia_ui::UiPropertyValue::new(acacia_ui::UiPropertyValueData::LengthPercentage(
-                    acacia_ui_api::UiLengthPercentage::px(26.0),
-                )),
+                acacia_ui_style::longhand_id("max-height").unwrap(),
+                &acacia_ui_api::UiPropertyValue::new(
+                    acacia_ui_api::UiPropertyValueData::LengthPercentage(
+                        acacia_ui_api::UiLengthPercentage::px(26.0),
+                    ),
+                ),
                 &[],
             )
             .unwrap();

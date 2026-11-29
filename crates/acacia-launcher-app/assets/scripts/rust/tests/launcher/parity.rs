@@ -36,7 +36,8 @@ fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str
 
 fn input(fixture: &Fixture, id: &str) -> String {
     let store = fixture.app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
+    acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id))
+        .unwrap()
 }
 
 /// Slint dims the detail status only for create mode and a valid selection,

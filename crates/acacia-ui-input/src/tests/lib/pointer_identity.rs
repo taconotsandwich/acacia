@@ -1,0 +1,339 @@
+// -----------------------------------------------------------------------
+// Pointer identity, device kind and pressure.
+//
+// A window reports one record per pointer: the cursor, each touch contact,
+// each pen. Routing follows one of them and every action it publishes carries
+// that pointer's own identity, kind and pressure, so a consumer can tell a
+// finger from the mouse and read how hard it pressed. A contact is never
+// reported as the mouse.
+// -----------------------------------------------------------------------
+
+/// One 32px square covering the top-left corner, so any pointer driven at
+/// `[8, 8]` lands on it.
+const POINTER_TARGET_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#target { position: absolute; left: 0; top: 0; width: 32px; height: 32px; }
+</style></head><body><div id="target"></div></body></html>"#;
+
+/// A touch contact in slot `slot`, at `position`, reporting `pressure`, with
+/// its contact button held. Contacts are their own window pointers, so this is
+/// what a touchscreen backend reports -- never the cursor's record.
+fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressure: f32) {
+    let pointer = acacia_window::WindowPointerId(slot);
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.ingest(&acacia_window::WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: acacia_window::WindowEventKind::PointerMoved {
+            pointer,
+            kind: acacia_window::WindowPointerKind::Touch,
+            x: position[0],
+            y: position[1],
+            pressure: Some(pressure),
+        },
+    });
+    frames.ingest(&acacia_window::WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: acacia_window::WindowEventKind::PointerButton {
+            pointer,
+            kind: acacia_window::WindowPointerKind::Touch,
+            button: acacia_window::WindowMouseButton::Left,
+            pressed: true,
+        },
+    });
+}
+
+/// The pointer facts one published action carries.
+fn pointer_facts(record: &acacia_ui_mount::action_stream::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
+    match record.event.payload.data() {
+        Ok(UiActionPayloadData::Pointer(facts)) => facts,
+        other => panic!("a pointer action must carry pointer facts, got {other:?}"),
+    }
+}
+
+/// The node the first action of `kind` targets, and the facts it carries.
+fn action_for(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
+    let stream = world.resource::<UiActionStream>();
+    let record = stream
+        .iter()
+        .find(|record| record.event.what() == kind)
+        .unwrap_or_else(|| panic!("{kind:?} should be published"));
+    (record.node, pointer_facts(record))
+}
+
+#[test]
+fn a_touch_contact_publishes_its_own_identity_kind_and_pressure() {
+    let (mut world, entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
+    let target = node_index(&world, entity, "#target");
+
+    drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
+    ui_input_system(&mut world);
+
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    assert_eq!(node, target, "the contact presses the element it landed on");
+    assert_eq!(
+        facts.pointer,
+        acacia_ui_api::UiPointerId::new(4),
+        "window pointer 3 is public pointer 4: identity zero is the ABI's `no pointer`"
+    );
+    assert_eq!(
+        facts.pointer_type,
+        acacia_ui_api::UiPointerType::Touch,
+        "a touch contact must not be published as the mouse"
+    );
+    assert_eq!(
+        facts.pressure.get(),
+        0.5,
+        "the pressure the device reported reaches the action verbatim"
+    );
+}
+
+#[test]
+fn the_mouse_cursor_publishes_the_mouse_identity_and_a_full_press() {
+    let (mut world, entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
+    let target = node_index(&world, entity, "#target");
+
+    drive_window_pointer(&mut world, [8.0, 8.0], &["LeftButton"]);
+    ui_input_system(&mut world);
+
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    assert_eq!(node, target);
+    assert_eq!(
+        facts.pointer,
+        acacia_ui_api::UiPointerId::new(1),
+        "the cursor is window pointer zero, published as pointer one"
+    );
+    assert_eq!(facts.pointer_type, acacia_ui_api::UiPointerType::Mouse);
+    assert_eq!(
+        facts.pressure.get(),
+        1.0,
+        "a mouse has no force sensor, so a held button is a full press"
+    );
+}
+
+#[test]
+fn a_hovering_mouse_reports_no_pressure() {
+    let (mut world, _entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
+
+    drive_window_pointer(&mut world, [8.0, 8.0], &[]);
+    ui_input_system(&mut world);
+
+    let (_node, facts) = action_for(&world, (UiEventId::Hover, UiEventPhase::Start));
+    assert_eq!(
+        facts.pressure.get(),
+        0.0,
+        "a cursor holding nothing presses on nothing"
+    );
+}
+
+#[test]
+fn the_cursor_routes_while_a_contact_is_also_down() {
+    let (mut world, entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
+    let target = node_index(&world, entity, "#target");
+
+    // A contact in slot 3 rests on the target while the cursor presses it.
+    // A single-pointer route follows the cursor when the window has one.
+    drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
+    {
+        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.drive_pointer(PRIMARY_WINDOW_ID, [8.0, 8.0], &["LeftButton"]);
+    }
+    ui_input_system(&mut world);
+
+    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    assert_eq!(node, target);
+    assert_eq!(
+        facts.pointer,
+        acacia_ui_api::UiPointerId::new(1),
+        "the cursor outranks a contact as the routed pointer"
+    );
+    assert_eq!(facts.pointer_type, acacia_ui_api::UiPointerType::Mouse);
+}
+
+#[test]
+fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
+    use acacia_window::{
+        WindowEvent, WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind,
+    };
+    for (kind, public_kind) in [
+        (
+            WindowPointerKind::Touch,
+            acacia_ui_api::UiPointerType::Touch,
+        ),
+        (WindowPointerKind::Pen, acacia_ui_api::UiPointerType::Pen),
+    ] {
+        let doc = POINTER_TARGET_DOC.replace(
+            "<div id=\"target\"></div>",
+            "<button id=\"target\" data-action=\"activate\"></button>",
+        );
+        let (mut world, canvas) = input_canvas(&doc, 200, 200);
+        let target = node_index(&world, canvas, "#target");
+        let pointer = WindowPointerId(17);
+        let report = |world: &mut World, event| {
+            world
+                .resource_mut::<acacia_window::WindowInputFrames>()
+                .ingest(&WindowEvent {
+                    id: PRIMARY_WINDOW_ID,
+                    kind: event,
+                })
+        };
+        report(
+            &mut world,
+            WindowEventKind::PointerMoved {
+                pointer,
+                kind,
+                x: 8.0,
+                y: 8.0,
+                pressure: Some(0.5),
+            },
+        );
+        report(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer,
+                kind,
+                button: WindowMouseButton::Left,
+                pressed: true,
+            },
+        );
+        ui_input_system(&mut world);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        report(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer,
+                kind,
+                button: WindowMouseButton::Left,
+                pressed: false,
+            },
+        );
+        ui_input_system(&mut world);
+        let stream = world.resource::<UiActionStream>();
+        let up = stream
+            .current_frame_actions()
+            .iter()
+            .filter(|record| record.event.what() == (UiEventId::Press, UiEventPhase::End))
+            .collect::<Vec<_>>();
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].node, target);
+        let facts = pointer_facts(up[0]);
+        assert_eq!(facts.pointer, acacia_ui_api::UiPointerId::new(18));
+        assert_eq!(facts.pointer_type, public_kind);
+        assert_eq!(
+            stream
+                .current_frame_actions()
+                .iter()
+                .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+                .count(),
+            1
+        );
+        drop(stream);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        ui_input_system(&mut world);
+        assert!(world
+            .resource::<UiActionStream>()
+            .current_frame_actions()
+            .iter()
+            .all(|record| !matches!(
+                record.event.what(),
+                (UiEventId::Press, UiEventPhase::End) | (UiEventId::Command, UiEventPhase::End)
+            )));
+    }
+}
+
+/// A button 100px wide with a label inside it, and a badge drawn over the
+/// button's right end that is no part of it.
+const PRESSED_BUTTON_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
+#label { position: absolute; left: 40px; top: 10px; width: 20px; height: 20px; }
+#badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; }
+</style></head><body><button id="target" data-action="activate"><span id="label"></span></button><div id="badge"></div></body></html>"#;
+
+/// Press the primary button at `press`, drift to `release` holding it, and let
+/// go there in an action frame of its own. Answers what the pointer was over
+/// as it let go.
+fn press_drift_release(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    press: [f32; 2],
+    release: [f32; 2],
+) -> Option<u32> {
+    pointer_frame(world, press, &["LeftButton"]);
+    pointer_frame(world, release, &["LeftButton"]);
+    let over = canvas(world, entity).hovered_node;
+    world.resource_mut::<UiActionStream>().begin_frame();
+    pointer_frame(world, release, &[]);
+    over
+}
+
+/// A mouse let go of over a descendant of the element it pressed clicks that
+/// element: the release is still inside it.
+#[test]
+fn click_lands_when_release_hits_a_descendant_of_the_pressed_element() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let label = node_index(&world, entity, "#label");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [10.0, 20.0], [50.0, 20.0]),
+        Some(label),
+        "the pointer let go over the label"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, target)],
+        "the release inside the button clicks it"
+    );
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+}
+
+/// A mouse let go of over something drawn above the element it pressed still
+/// clicks that element, as long as it lets go inside it.
+#[test]
+fn click_lands_through_an_overlay_above_the_pressed_element() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let badge = node_index(&world, entity, "#badge");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [10.0, 20.0], [90.0, 20.0]),
+        Some(badge),
+        "the pointer let go over the badge"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, target)],
+        "the release inside the button clicks it"
+    );
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+
+    // Let go of past the button's end, the press clicks nothing.
+    press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
+    assert_eq!(addressed(&world, (UiEventId::Click, UiEventPhase::End)), Vec::new());
+}
+
+/// A mouse that pressed a part of a control and lets go elsewhere on it clicks
+/// the part it pressed, which the control's action answers: the press and the
+/// release are both the control's.
+#[test]
+fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
+    let (mut world, entity) = input_canvas(PRESSED_BUTTON_DOC, 200, 100);
+    let target = node_index(&world, entity, "#target");
+    let label = node_index(&world, entity, "#label");
+    assert_eq!(
+        press_drift_release(&mut world, entity, [50.0, 20.0], [20.0, 20.0]),
+        Some(target),
+        "the pointer let go over the button beside its label"
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, label)],
+        "the release inside the button clicks the label it pressed"
+    );
+    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+}

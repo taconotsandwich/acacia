@@ -6,7 +6,7 @@ use acacia_gpu::{
 };
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{UiDynamicFramePumps, UiDynamicImageSources, UiDynamicSourceFormat};
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -42,14 +42,14 @@ fn replace_preview(generation: u64) {
         canvas,
         UICanvas {
             document,
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [16.0, 16.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],

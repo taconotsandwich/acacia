@@ -1,6 +1,6 @@
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},

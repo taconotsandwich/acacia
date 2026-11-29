@@ -3,13 +3,13 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
-};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
     UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiValueData,
+};
+use acacia_ui_script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
 };
 
 use crate::{
@@ -123,13 +123,13 @@ impl GameView {
             cursor.is_some_and(|cursor| cursor.is_held()),
         );
         if let Some(frame) = elements.get("game-input") {
-            let property = acacia_ui::longhand_id("cursor").unwrap();
+            let property = acacia_ui_style::longhand_id("cursor").unwrap();
             match cursor.and_then(|cursor| css_cursor(cursor.icon)) {
                 Some(shape) => commands.set(
                     frame,
                     property,
                     UiPropertyValue::new(UiPropertyValueData::Keyword(
-                        acacia_ui::keyword_identity(shape),
+                        acacia_ui_style::keyword_identity(shape),
                     )),
                 ),
                 None => commands.clear(frame, property),
@@ -304,7 +304,7 @@ impl GameView {
             ]
         });
         for (axis, name) in ["left", "top", "width", "height"].into_iter().enumerate() {
-            let property = acacia_ui::longhand_id(name).unwrap();
+            let property = acacia_ui_style::longhand_id(name).unwrap();
             if let Some(rect) = rect {
                 commands.set(
                     frame,

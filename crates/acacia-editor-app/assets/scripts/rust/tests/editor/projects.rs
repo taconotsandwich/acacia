@@ -7,11 +7,11 @@ fn begin(app: &mut App, entity: acacia_core::Entity) {
     click_at(app, point);
 }
 
-fn name_source(app: &App, entity: acacia_core::Entity) -> acacia_ui::UiActionSource {
+fn name_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let field = document.element_handle("new-project-name").unwrap();
-    acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
 }
 
 fn type_name(app: &mut App, entity: acacia_core::Entity, value: &str) {
@@ -64,7 +64,7 @@ fn the_error_row_shows_only_with_an_error() {
     let error = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::presentation_visible(
+        acacia_ui_mount::presentation_visible(
             document,
             document.element_handle("new-project-error").unwrap(),
         )

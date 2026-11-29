@@ -92,7 +92,7 @@ fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
 fn typed(

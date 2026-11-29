@@ -3,11 +3,11 @@
 //! follows the pointer the same way and activates an item on the same
 //! release.
 
-use acacia_ui::script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
     UiPopupReason,
 };
+use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_window::WindowMenu;
 
 use super::{Level, Menus, model, rows};

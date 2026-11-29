@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use acacia_app::Time;
 use acacia_loader::AssetServer;
-use acacia_ui::UiExtensionFrame;
+use acacia_ui_mount::UiExtensionFrame;
 
 use crate::error::PlaybackError;
 use crate::events::VideoEventKind;

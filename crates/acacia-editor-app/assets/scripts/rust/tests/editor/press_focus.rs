@@ -8,7 +8,7 @@ use acacia_ui_api::UiElementId;
 
 pub(super) fn focused(app: &App) -> Option<UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -20,7 +20,7 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
     document
         .collection_item_handle(
             document.element_handle(list).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()

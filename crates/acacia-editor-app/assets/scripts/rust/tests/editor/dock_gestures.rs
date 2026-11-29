@@ -8,11 +8,11 @@ fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     let tab = document
         .collection_item_handle(
             document.element_handle("dock-tabs").unwrap(),
-            &acacia_ui::UiSelectionKey::Text("log".into()),
+            &acacia_ui_mount::UiSelectionKey::Text("log".into()),
             "dock-tab",
         )
         .unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, tab).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,

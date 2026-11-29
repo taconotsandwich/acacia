@@ -43,7 +43,7 @@ impl WindowEditor {
     }
 
     /// Read the window's document back.
-    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui::MountedUiInstance) -> R) -> R {
+    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUiInstance) -> R) -> R {
         let store = self.app.world.resource::<UiDocumentStore>();
         read(store.get(self.canvas).unwrap())
     }
@@ -55,7 +55,7 @@ impl WindowEditor {
     pub fn rect(&self, id: &str) -> acacia_ui_api::UiElementRect {
         let element = self.element(id);
         self.read(|document| {
-            acacia_ui::presentation_element_rect(&self.app.world, document, element)
+            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
         })
         .unwrap()
     }

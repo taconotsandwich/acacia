@@ -10,7 +10,7 @@ fn has_tool(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
             document
                 .collection_item_handle(
                     tools,
-                    &acacia_ui::UiSelectionKey::Text(key.into()),
+                    &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                     "declared-tool",
                 )
                 .is_some()
@@ -114,12 +114,13 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
         document
             .collection_item_handle(
                 tools,
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 "declared-tool",
             )
             .unwrap()
     };
-    let rect = |handle| acacia_ui::presentation_element_rect(&app.world, document, handle).unwrap();
+    let rect =
+        |handle| acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
     let scale = rect(document.element_handle("viewport-tool-scale").unwrap());
     let early = rect(button("early"));
     let late = rect(button("late"));
@@ -190,7 +191,7 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
         document
             .collection_item_handle(
                 tools,
-                &acacia_ui::UiSelectionKey::Text("acacia.shape".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("acacia.shape".into()),
                 local,
             )
             .unwrap()

@@ -111,12 +111,12 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
         let panel = shell
             .collection_item_handle(
                 shell.element_handle("dock-extensions").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(WINDOW.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(WINDOW.into()),
                 "dock-extension",
             )
             .unwrap();
         assert!(shell.is_visible_at(shell.resolve(panel).unwrap()));
-        let bounds = acacia_ui::presentation_element_rect(&app.world, shell, panel).unwrap();
+        let bounds = acacia_ui_mount::presentation_element_rect(&app.world, shell, panel).unwrap();
         assert!(bounds.width.get() > 0.0 && bounds.height.get() > 0.0);
         assert!(
             store.iter().any(|(canvas, document)| *canvas != entity

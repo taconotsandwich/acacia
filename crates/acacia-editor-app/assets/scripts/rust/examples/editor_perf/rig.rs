@@ -12,7 +12,7 @@ use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_gpu::GpuDevice;
 use acacia_render::{FrameTargetDescriptor, RenderPipeline};
-use acacia_ui::{UiDocumentStore, UiElementId};
+use {acacia_ui_api::UiElementId, acacia_ui_mount::UiDocumentStore};
 
 use crate::support;
 
@@ -125,7 +125,7 @@ impl Rig {
     pub fn center(&self, element: UiElementId) -> [f32; 2] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.canvas).expect("the shell is mounted");
-        let rect = acacia_ui::presentation_element_rect(&self.app.world, document, element)
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("a shell element has a box");
         [
             rect.x + rect.width.get() / 2.0,

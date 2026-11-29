@@ -1,7 +1,7 @@
 use acacia_editor::state::{EditorPanelSnapshot, SkeletonPreviewMode};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_script::UiActionEvent;
 
 use acacia_editor_ui::panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider};
 

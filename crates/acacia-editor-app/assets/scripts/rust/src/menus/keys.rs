@@ -1,6 +1,6 @@
 //! The keys of an open menu, as Slint's `PopupMenuImpl` takes them.
 
-use acacia_ui::script::UiPresentationCommands;
+use acacia_ui_script::UiPresentationCommands;
 use acacia_window::WindowKeyPress;
 
 use super::{Menus, Row, lookup, rows::step};

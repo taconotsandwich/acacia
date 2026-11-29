@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_editor::state::AssetEntry;
-use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
+use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use super::{Graph, geometry, regions, rows, side};
 use acacia_editor_ui::{

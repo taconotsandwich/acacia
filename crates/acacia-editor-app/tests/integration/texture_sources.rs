@@ -5,7 +5,7 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::Presentation;
 use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;
-use acacia_ui::UiElementId;
+use acacia_ui_api::UiElementId;
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat,
     UiDynamicSourceId, UiDynamicTextureFrame,

@@ -3,9 +3,9 @@ use crate::VideoState;
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ecs::World;
 #[cfg(all(feature = "audio", feature = "ui"))]
-use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 #[cfg(all(feature = "audio", feature = "ui"))]
-use acacia_ui::{RenderMode, UiDocumentStore};
+use acacia_ui_mount::{RenderMode, UiDocumentStore};
 
 pub(crate) fn write_temp_video(tag: &str) -> std::path::PathBuf {
     const WEBM: &[u8] = include_bytes!("../decode/fixtures/stereo_audio.webm");
@@ -63,13 +63,13 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
         None,
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 1.0,
             world_size: [0.0, 0.0],
@@ -103,7 +103,7 @@ pub(crate) fn voice(world: &World) -> Option<(u32, f32, u32, u8)> {
 pub(crate) fn wait_for_voice(app: &mut acacia_app::App) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
-        acacia_ui::ui_extension_system(&mut app.world);
+        acacia_ui_mount::ui_extension_system(&mut app.world);
         if voice(&app.world).is_some() {
             return;
         }

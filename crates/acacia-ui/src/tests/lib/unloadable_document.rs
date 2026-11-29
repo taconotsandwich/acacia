@@ -218,7 +218,7 @@ fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
     let document = loaded_document_handle("<div>cached document</div>")
         .get()
         .unwrap();
-    let mut assets = crate::UiDocumentAssets::default();
+    let mut assets = acacia_ui_mount::UiDocumentAssets::default();
     assets.insert(handle.id(), document.as_ref().clone());
     world.insert_resource(assets);
     let (errors, _guard) = capture_mount_context();

@@ -7,7 +7,7 @@ use acacia_ui_api::UiElementId;
 
 fn focused(app: &App) -> Option<UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -56,11 +56,11 @@ fn clip_body(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> 
     let body = document
         .collection_item_handle(
             document.element_handle("timeline-clips").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key),
+            &acacia_ui_mount::UiSelectionKey::Text(key),
             "timeline-clip-body",
         )
         .unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, body).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, body).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,

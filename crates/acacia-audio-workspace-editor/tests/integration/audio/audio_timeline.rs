@@ -126,7 +126,8 @@ impl Editor {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
+                acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
+                    .unwrap();
             [
                 rect.x + rect.width.get() / 2.0,
                 rect.y + rect.height.get() / 2.0,
@@ -147,7 +148,7 @@ impl Editor {
         document
             .collection_item_handle(
                 document.element_handle(view).unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 local,
             )
             .unwrap()
@@ -157,7 +158,7 @@ impl Editor {
     fn text(&self, id: &str) -> String {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+        acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
     }
 
     /// Pick the Audio track type and add a track of it with one clip.
@@ -185,7 +186,7 @@ impl Editor {
         let body = self.collection_item("timeline-clips", &key, "timeline-clip-body");
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_text(document, body).unwrap()
+        acacia_ui_mount::presentation_text(document, body).unwrap()
     }
 
     /// The inspector's row for a field of the first clip, and where it sits.
@@ -268,8 +269,8 @@ impl Editor {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let ruler = document.element_handle("timeline-ruler").unwrap();
-            let rect =
-                acacia_ui::presentation_element_rect(&self.app.world, document, ruler).unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, ruler)
+                .unwrap();
             let scale = (rect.width.get() - 196.0) / 8.0;
             [
                 rect.x + 186.0 + time * scale,
@@ -406,7 +407,7 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
         editor
             .app
             .world
-            .resource::<acacia_ui::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UiDocumentStore>()
             .get(editor.entity)
             .unwrap()
             .focused_node,

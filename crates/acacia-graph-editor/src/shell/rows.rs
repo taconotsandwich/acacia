@@ -4,7 +4,7 @@ use acacia_editor::{
     state::AssetEntry,
 };
 use acacia_graph::PortDirection;
-use acacia_ui::script::UiCollectionRow;
+use acacia_ui_script::UiCollectionRow;
 
 pub(super) struct Item {
     pub key: String,

@@ -57,7 +57,7 @@ fn zoom(thread: &SessionThread) -> f32 {
 
 fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()
         .iter()
         .find(|document| document.canvas == entity)
@@ -371,7 +371,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, readout).as_deref(),
+            acacia_ui_mount::presentation_text(document, readout).as_deref(),
             Ok("50%")
         );
     }

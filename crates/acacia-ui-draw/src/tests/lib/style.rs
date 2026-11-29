@@ -1,0 +1,146 @@
+#[test]
+fn text_align_offsets_lines_inside_layout_width() {
+    assert_eq!(line_text_offset_x(TextAlign::Left, 100.0, 40.0), 0.0);
+    assert_eq!(line_text_offset_x(TextAlign::Center, 100.0, 40.0), 30.0);
+    assert_eq!(line_text_offset_x(TextAlign::Right, 100.0, 40.0), 60.0);
+}
+
+// -----------------------------------------------------------------------
+// External stylesheet loading
+// -----------------------------------------------------------------------
+
+#[test]
+fn runtime_style_transition_repaints_nested_absolute_panel() {
+    let doc = acacia_ui_mount::test_support::document(
+        r##"
+            <html>
+              <head>
+                <style>
+                  html, body, #title-screen, #game-screen, #howto { display: flex; }
+                  html, body {
+                    width: 100%;
+                    height: 100%;
+                    margin: 0;
+                    padding: 0;
+                  }
+                  body {
+                    flex-direction: column;
+                  }
+                  #title-screen {
+                    width: 100%;
+                    height: 100%;
+                    position: relative;
+                    left: 0px;
+                    top: 0px;
+                    background-color: #ff0000;
+                  }
+                  #game-screen {
+                    width: 100%;
+                    height: 100%;
+                    position: absolute;
+                    left: -2000px;
+                    top: 0px;
+                    flex-direction: column;
+                  }
+                  #howto {
+                    width: 100px;
+                    height: 50px;
+                    position: absolute;
+                    left: -2000px;
+                    top: 10px;
+                    background-color: transparent;
+                    background-image: url("project://assets/ui/chrome/instructions.png");
+                    color: #373737;
+                  }
+                </style>
+              </head>
+              <body>
+                <div id="title-screen"></div>
+                <div id="game-screen">
+                  <div id="howto">How to play</div>
+                </div>
+              </body>
+            </html>
+            "##,
+    );
+    let mut state = build_canvas_state_from_doc(
+        &doc,
+        None,
+        UICanvasBuildConfig {
+            mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ScaleWithScreenSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [1344.0, 768.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+        },
+    );
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    let title = state
+        .dom()
+        .query_selector("#title-screen")
+        .expect("title screen");
+    let game = state
+        .dom()
+        .query_selector("#game-screen")
+        .expect("game screen");
+    let howto = state.dom().query_selector("#howto").expect("howto");
+
+    set_inline_style_property(&mut state, title, "left", &px_value(-2000.0));
+    set_inline_style_property(&mut state, title, "opacity", &number_value(0.0));
+    set_inline_style_property(&mut state, game, "left", &px_value(0.0));
+    set_inline_style_property(&mut state, howto, "left", &px_value(253.0));
+    set_inline_style_property(&mut state, howto, "top", &px_value(160.0));
+
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: 2560,
+        height: 1440,
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(FontSystem::new());
+    world.insert_resource(GlyphAtlas::new());
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let draw_list = world.resource::<UiDrawList>();
+    assert!(
+        draw_list.image_instances.iter().any(|image| {
+                image.instance.position == [253.0, 160.0]
+                    && image.instance.size == [100.0, 50.0]
+                    && image.instance.color[3] > 0.9
+            }),
+            "runtime style writes should repaint visible nested image-backed how-to panel, images: {:?}",
+            draw_list.image_instances
+        );
+    assert!(
+        draw_list
+            .text_instances
+            .iter()
+            .any(|text| text.position[0] >= 253.0 && text.position[1] >= 160.0),
+        "runtime style writes should repaint nested how-to text, text: {:?}",
+        draw_list.text_instances
+    );
+}

@@ -1,0 +1,271 @@
+use std::collections::HashMap;
+
+use acacia_ui_paint::{
+    NineSliceSource, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
+};
+
+/// A nine-slice (`border-image`) draw: nine destination quads in row-major order
+/// sharing one source image `key`, plus the source-space slice descriptor. The
+/// destination rects are final; the source UV sub-rects are finalized at GPU
+/// upload from `source` and the resolved atlas rect.
+#[derive(Debug, Clone)]
+pub struct NineSliceGeometry {
+    pub key: String,
+    pub source: NineSliceSource,
+    /// How the source's texels are filtered, cached alongside the quads so a
+    /// replayed border image is sampled the way its element asked for.
+    pub sampler: UiImageSampler,
+    pub quads: [UiTextInstance; 9],
+}
+
+/// The glyphs a blurred `text-shadow` is cast by, and how it is drawn.
+///
+/// The glyphs replay inside a layer of their own composited through `effect`,
+/// so the shadow is of those glyphs alone and not of the rest of the node's
+/// text, such as what a script drew into a `<ui-draw>`.
+#[derive(Debug, Clone)]
+pub struct TextEffect {
+    /// Where the casting glyphs sit in [`NodeGeometry::text`].
+    pub glyphs: std::ops::Range<usize>,
+    /// How far past the glyphs the effect reads.
+    pub reach: f32,
+    pub effect: UiEffect,
+}
+
+/// Cached rendered geometry for a single DOM node.
+///
+/// Stores the instances emitted by `paint_node` so that unchanged nodes can
+/// replay their geometry without recomputing it from style + layout.
+#[derive(Debug, Clone, Default)]
+pub struct NodeGeometry {
+    pub shadows: Vec<UiShadowInstance>,
+    pub rects: Vec<UiRectInstance>,
+    pub path_vertices: Vec<acacia_ui_paint::UiPathVertex>,
+    /// Authored gradient backgrounds, drawn after the background colour and
+    /// before any image, which is the order CSS paints an element's background
+    /// layers in.
+    pub gradients: Vec<UiGradientQuad>,
+    pub images: Vec<UiImageInstance>,
+    pub nine_slices: Vec<NineSliceGeometry>,
+    /// Native control chrome painted after image-backed box art but before
+    /// text, so toggles/sliders/carets stay visible over backgrounds.
+    pub control_rects: Vec<UiRectInstance>,
+    pub text: Vec<UiTextInstance>,
+    pub text_effect: Option<TextEffect>,
+    pub text_baselines: HashMap<usize, f32>,
+    pub rect_baselines: HashMap<usize, f32>,
+    pub control_rect_baselines: HashMap<usize, f32>,
+    pub over_text_rect_baselines: HashMap<usize, f32>,
+    /// Rules drawn over the glyphs. CSS paints `line-through` after the text it
+    /// strikes, while `underline` and `overline` go behind it with the other
+    /// rects, so this is the one bucket that replays last.
+    pub over_text_rects: Vec<UiRectInstance>,
+    /// The outline, which is the one part of a box drawn outside the box. It
+    /// replays before the box pushes its own overflow clip, so a box that clips
+    /// its content still shows the ring around it.
+    pub outline_rects: Vec<UiRectInstance>,
+}
+
+impl NodeGeometry {
+    pub fn append(&mut self, mut other: NodeGeometry) {
+        let first_text = self.text.len();
+        for (target, source, offset) in [
+            (
+                &mut self.text_baselines,
+                &other.text_baselines,
+                self.text.len(),
+            ),
+            (
+                &mut self.rect_baselines,
+                &other.rect_baselines,
+                self.rects.len(),
+            ),
+            (
+                &mut self.control_rect_baselines,
+                &other.control_rect_baselines,
+                self.control_rects.len(),
+            ),
+            (
+                &mut self.over_text_rect_baselines,
+                &other.over_text_rect_baselines,
+                self.over_text_rects.len(),
+            ),
+        ] {
+            target.extend(
+                source
+                    .iter()
+                    .map(|(&index, &baseline)| (index + offset, baseline)),
+            );
+        }
+        self.shadows.append(&mut other.shadows);
+        self.rects.append(&mut other.rects);
+        self.path_vertices.append(&mut other.path_vertices);
+        self.gradients.append(&mut other.gradients);
+        self.images.append(&mut other.images);
+        self.nine_slices.append(&mut other.nine_slices);
+        self.control_rects.append(&mut other.control_rects);
+        self.text.append(&mut other.text);
+        self.text_effect = self
+            .text_effect
+            .take()
+            .or(other.text_effect.map(|cast| TextEffect {
+                glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
+                ..cast
+            }));
+        self.over_text_rects.append(&mut other.over_text_rects);
+        self.outline_rects.append(&mut other.outline_rects);
+    }
+
+    /// Return a clone of this geometry with every instance's colour alpha
+    /// multiplied by `opacity`. Used by compositor layer promotion so that
+    /// opacity transitions can replay cached geometry without re-emitting it.
+    pub fn replay_with_opacity(&self, opacity: f32) -> NodeGeometry {
+        let shadows = self
+            .shadows
+            .iter()
+            .map(|s| {
+                let mut s = *s;
+                s.color[3] *= opacity;
+                s
+            })
+            .collect();
+        let rects = self
+            .rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
+        let gradients = self
+            .gradients
+            .iter()
+            .map(|g| {
+                let mut g = g.clone();
+                g.color[3] *= opacity;
+                g
+            })
+            .collect();
+        let images = self
+            .images
+            .iter()
+            .map(|i| {
+                let mut i = i.clone();
+                i.instance.color[3] *= opacity;
+                i
+            })
+            .collect();
+        let nine_slices = self
+            .nine_slices
+            .iter()
+            .map(|ns| {
+                let mut ns = ns.clone();
+                for q in &mut ns.quads {
+                    q.color[3] *= opacity;
+                }
+                ns
+            })
+            .collect();
+        let control_rects = self
+            .control_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
+        let text = self
+            .text
+            .iter()
+            .map(|t| {
+                let mut t = *t;
+                t.color[3] *= opacity;
+                t
+            })
+            .collect();
+        let over_text_rects = self
+            .over_text_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
+        let outline_rects = self
+            .outline_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
+        NodeGeometry {
+            text_baselines: self.text_baselines.clone(),
+            rect_baselines: self.rect_baselines.clone(),
+            control_rect_baselines: self.control_rect_baselines.clone(),
+            over_text_rect_baselines: self.over_text_rect_baselines.clone(),
+            shadows,
+            rects,
+            path_vertices: self
+                .path_vertices
+                .iter()
+                .map(|vertex| {
+                    let mut vertex = *vertex;
+                    vertex.color[3] *= opacity;
+                    vertex
+                })
+                .collect(),
+            gradients,
+            images,
+            nine_slices,
+            control_rects,
+            text,
+            text_effect: self.text_effect.clone(),
+            over_text_rects,
+            outline_rects,
+        }
+    }
+}
+
+/// Per-canvas geometry cache, keyed by DOM node index.
+///
+/// On each paint pass the tree is walked depth-first. Dirty nodes re-emit
+/// their instances into fresh [`NodeGeometry`] entries; clean nodes replay
+/// their cached instances directly into the draw-list builder.
+#[derive(Debug, Default)]
+pub struct GeometryCache {
+    nodes: HashMap<u32, NodeGeometry>,
+}
+
+impl GeometryCache {
+    pub fn new() -> Self {
+        Self {
+            nodes: HashMap::new(),
+        }
+    }
+
+    pub fn get(&self, idx: u32) -> Option<&NodeGeometry> {
+        self.nodes.get(&idx)
+    }
+
+    pub fn insert(&mut self, idx: u32, geo: NodeGeometry) {
+        self.nodes.insert(idx, geo);
+    }
+
+    pub fn remove(&mut self, idx: u32) {
+        self.nodes.remove(&idx);
+    }
+
+    pub fn clear(&mut self) {
+        self.nodes.clear();
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/geometry_cache/mod.rs"]
+mod tests;

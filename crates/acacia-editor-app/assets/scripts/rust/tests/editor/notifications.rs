@@ -2,15 +2,15 @@ use super::*;
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind};
 
 /// The words of the toast keyed `key`.
-fn message(document: &acacia_ui::MountedUiInstance, key: &str) -> String {
+fn message(document: &acacia_ui_mount::MountedUiInstance, key: &str) -> String {
     let label = document
         .collection_item_handle(
             document.element_handle("notifications").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             "notification-message",
         )
         .unwrap();
-    acacia_ui::presentation_text(document, label).unwrap()
+    acacia_ui_mount::presentation_text(document, label).unwrap()
 }
 
 /// Each toast's words, whether it is an error, and its chip's width less
@@ -20,12 +20,12 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
     let document = store.get(entity).unwrap();
     let view = document.element_handle("notifications").unwrap();
     let width = |handle| {
-        acacia_ui::presentation_element_rect(&app.world, document, handle)
+        acacia_ui_mount::presentation_element_rect(&app.world, document, handle)
             .unwrap()
             .width
             .get()
     };
-    acacia_ui::presentation_collection(
+    acacia_ui_mount::presentation_collection(
         document,
         acacia_ui_api::UiCollectionId::from_name("notifications"),
     )
@@ -43,7 +43,7 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
             .iter()
             .any(|class| class == "error");
         (
-            acacia_ui::presentation_text(document, label).unwrap(),
+            acacia_ui_mount::presentation_text(document, label).unwrap(),
             error,
             width(chip) - width(label),
         )
@@ -131,12 +131,12 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         let toast = document
             .collection_item_handle(
                 view,
-                &acacia_ui::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
                 "notification",
             )
             .unwrap();
         assert_eq!(message(document, "0"), "World saved");
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, toast).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toast).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -151,7 +151,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
             document
                 .collection_item_handle(
                     view,
-                    &acacia_ui::UiSelectionKey::Text("0".into()),
+                    &acacia_ui_mount::UiSelectionKey::Text("0".into()),
                     "notification"
                 )
                 .is_none()
@@ -163,7 +163,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
-            acacia_ui::presentation_collection(
+            acacia_ui_mount::presentation_collection(
                 document,
                 acacia_ui_api::UiCollectionId::from_name("notifications")
             )
@@ -246,7 +246,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let notifications = acacia_ui::presentation_collection(
+        let notifications = acacia_ui_mount::presentation_collection(
             document,
             acacia_ui_api::UiCollectionId::from_name("notifications"),
         )
@@ -260,18 +260,18 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
             )
             .unwrap();
         assert!(
-            acacia_ui::presentation_text(document, toast)
+            acacia_ui_mount::presentation_text(document, toast)
                 .unwrap()
                 .contains("invalid")
         );
         let selected = document.element_handle("status-selection").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, selected).unwrap(),
+            acacia_ui_mount::presentation_text(document, selected).unwrap(),
             thread.handle().read().snapshot.selected_node_name
         );
         let context = document.element_handle("status-context").unwrap();
         assert!(
-            acacia_ui::presentation_text(document, context)
+            acacia_ui_mount::presentation_text(document, context)
                 .unwrap()
                 .starts_with("World | Selected node: ")
         );
@@ -285,7 +285,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(
+            acacia_ui_mount::presentation_text(
                 document,
                 document.element_handle("status-selection").unwrap()
             )
@@ -293,7 +293,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
             ""
         );
         assert_eq!(
-            acacia_ui::presentation_text(
+            acacia_ui_mount::presentation_text(
                 document,
                 document.element_handle("status-context").unwrap()
             )
@@ -326,11 +326,12 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
         let handle = document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 "notification",
             )
             .unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, handle).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
         let fill = document
             .style(document.resolve(handle).unwrap())
             .background_color

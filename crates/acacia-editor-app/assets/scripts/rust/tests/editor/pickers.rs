@@ -34,7 +34,7 @@ fn item(
     document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -44,7 +44,8 @@ fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_
     let point = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -74,7 +75,7 @@ fn open_field(
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     run_until_idle(app);
     let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
@@ -102,7 +103,7 @@ pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::UiActionSource::new(
+        acacia_ui_mount::UiActionSource::new(
             document,
             document
                 .resolve(document.element_handle("picker-filter").unwrap())
@@ -120,13 +121,13 @@ fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiE
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
 fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
     app.world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UiPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -232,7 +233,7 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
         "field-option",
     );
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .focus(first);
     run_until_idle(&mut app);
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
@@ -327,7 +328,7 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
     let filter = named(&app, entity, "picker-filter");
     let shown = {
         let store = app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_visible(store.get(entity).unwrap(), filter).unwrap()
+        acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), filter).unwrap()
     };
     assert!(!shown);
     app.shutdown().unwrap();

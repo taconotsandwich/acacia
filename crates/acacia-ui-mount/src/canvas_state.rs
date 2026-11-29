@@ -1,0 +1,221 @@
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_ecs::Resource;
+use acacia_loader::Handle;
+use acacia_ui_layout::LayoutResult;
+use acacia_ui_text::{BreakPolicy, Direction, Font, FontStyle};
+
+use acacia_ui_style::{TextTransform, WhiteSpace};
+
+use acacia_ui_core::CompiledUiDocument;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TextMeasureKey {
+    /// DOM node index whose text was measured.
+    pub node_index: u32,
+    /// Candidate wrap width rounded to the nearest pixel.
+    pub width_bucket: u32,
+    /// Text content used for shaping.
+    pub text: String,
+    /// Requested CSS font family.
+    pub font_family: String,
+    /// `f32::to_bits` representation of CSS font size.
+    pub font_size_bits: u32,
+    /// CSS font weight.
+    pub font_weight: u16,
+    /// The slant the text was set in, which selects the face it shaped in and
+    /// so the advances every line reports.
+    pub font_style: FontStyle,
+    /// `f32::to_bits` representation of CSS line height multiplier.
+    pub line_height_bits: u32,
+    /// `f32::to_bits` representation of the resolved CSS `letter-spacing`.
+    /// Tracking lands in every cluster's advance, so it changes both the wrap
+    /// points and the measured width of the same text at the same width.
+    pub letter_spacing_bits: u32,
+    /// `f32::to_bits` representation of the resolved CSS `word-spacing`, which
+    /// widens the word separators and so moves the same wrap points.
+    pub word_spacing_bits: u32,
+    /// CSS `white-space`, which decides both how the text was prepared and
+    /// whether it wrapped at the bucketed width.
+    pub white_space: WhiteSpace,
+    /// The case the text was rendered in, which decides the glyphs shaped and
+    /// so the width every line reports.
+    pub text_transform: TextTransform,
+    /// Where the line breaker was allowed to break, which `overflow-wrap` and
+    /// `word-break` resolve into. Two declarations that resolve to the same
+    /// policy shape identically and share this entry.
+    pub breaks: BreakPolicy,
+    /// The base direction the text was laid out in, which decides the visual
+    /// order of its runs and so the width every line reports.
+    pub direction: Direction,
+    /// The box width the shape's lines were cut at under `text-overflow:
+    /// ellipsis`, rounded like `width_bucket`, or `None` when nothing was cut.
+    /// Elision happens after the lines are broken and never changes what the
+    /// text measures, so a measured shape and a cut one are two entries.
+    pub elide_bucket: Option<u32>,
+    /// The `f32::to_bits` of the `font-size-fit` range the size was picked
+    /// from, or `None` when the text shaped at its `font-size`. A fitted size
+    /// is picked against the box width, which `width_bucket` then holds even
+    /// for text that shapes unbounded.
+    pub font_size_fit: Option<[u32; 2]>,
+    /// The runs of a field's displayed text a script put a class on, by source
+    /// bytes, with the weight each shapes in. Their colour and decoration are
+    /// drawn rather than shaped, so they are not part of the key.
+    pub range_weights: Vec<(std::ops::Range<usize>, Option<u16>)>,
+}
+
+// ---------------------------------------------------------------------------
+// UiDocumentAssets: loaded UI documents keyed by AssetId
+// ---------------------------------------------------------------------------
+
+pub struct UiDocumentAssets {
+    documents: HashMap<AssetId, Arc<CompiledUiDocument>>,
+}
+
+impl Resource for UiDocumentAssets {}
+
+impl UiDocumentAssets {
+    pub fn new() -> Self {
+        Self {
+            documents: HashMap::new(),
+        }
+    }
+
+    pub fn insert(&mut self, id: AssetId, doc: CompiledUiDocument) {
+        self.documents.insert(id, Arc::new(doc));
+    }
+
+    pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUiDocument>> {
+        self.documents.get(&id)
+    }
+}
+
+impl Default for UiDocumentAssets {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UiFontAssets: packaged font files keyed by AssetId
+// ---------------------------------------------------------------------------
+
+pub struct UiFontAssets {
+    pub handles: HashMap<AssetId, Handle<Font>>,
+    pub registered: HashMap<AssetId, bool>,
+    pub catalog_scanned: bool,
+}
+
+impl Resource for UiFontAssets {}
+
+impl UiFontAssets {
+    pub fn new() -> Self {
+        Self {
+            handles: HashMap::new(),
+            registered: HashMap::new(),
+            catalog_scanned: false,
+        }
+    }
+}
+
+impl Default for UiFontAssets {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A clipboard read one field is waiting for.
+///
+/// The request is remembered with the control that asked, so an answer that
+/// arrives after focus moved on lands nowhere rather than in whatever field is
+/// focused when it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiPendingPaste {
+    pub control: u32,
+    pub request: acacia_window::WindowClipboardRequestId,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct InlineContextState {
+    pub taffy_node: taffy::NodeId,
+    pub height: f32,
+    pub(crate) max_content_size: [f32; 2],
+    pub(crate) intrinsic_size: [f32; 2],
+    pub(crate) input_revision: u64,
+    pub(crate) intrinsic_revision: u64,
+    pub(crate) natural_revision: u64,
+    pub(crate) prepared_revision: u64,
+    pub depth: usize,
+}
+
+#[derive(Default)]
+pub struct InlineLayoutState {
+    pub contexts: HashMap<u32, InlineContextState>,
+    pub(crate) retired_contexts: HashMap<u32, InlineContextState>,
+    pub order: Vec<u32>,
+    pub(crate) pending_order: HashSet<u32>,
+    pub(crate) managed_by: HashMap<u32, u32>,
+    pub(crate) box_owner: HashMap<u32, u32>,
+    pub(crate) node_boxes: HashMap<u32, LayoutResult>,
+    pub fragments: HashMap<u32, Vec<LayoutResult>>,
+    /// What each context was last formatted into, kept until something it
+    /// was formatted from moves.
+    pub(crate) formatted: crate::systems::inline_layout::FormatCache,
+    pub(crate) installed: HashMap<u32, crate::systems::inline_layout::InstalledContext>,
+}
+
+impl InlineLayoutState {
+    pub fn fragments(&self, node: u32) -> &[LayoutResult] {
+        self.fragments.get(&node).map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn node_box(&self, node: u32) -> Option<LayoutResult> {
+        self.node_boxes.get(&node).copied()
+    }
+
+    pub(crate) fn context_root(&self, node: u32) -> Option<u32> {
+        self.managed_by.get(&node).copied()
+    }
+
+    pub fn manages(&self, node: u32) -> bool {
+        self.managed_by.contains_key(&node)
+    }
+
+    /// Whether the boxes at `node` are this formatter's rather than the
+    /// document's: it is the root of an inline formatting context, whose
+    /// children hang off an anonymous context box, or it sits inside one and
+    /// contributes fragments rather than a box.
+    ///
+    /// Whatever answers `true` here has no place among its owner's layout
+    /// children for anything else to be put into, which is why nothing else
+    /// puts a box there.
+    pub fn formats(&self, node: u32) -> bool {
+        self.contexts.contains_key(&node) || self.manages(node)
+    }
+}
+
+/// Editor-only debug overlay: a single outline rectangle the UI paint path
+/// draws on top of the mounted canvas content, expressed in canvas layout space
+/// so it inherits the canvas's per-mode transform in every render mode.
+///
+/// The runtime never inserts this resource and shipped games never see it. The
+/// editor shell inserts it into its in-process UI-document preview world to
+/// outline the element selected in the Asset Structure outline. There is
+/// deliberately no runtime concept of a "selected element": the shell owns
+/// selection and submits only a plain rect, colour, and thickness here.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UiDebugHighlight {
+    /// Absolute canvas-layout-space rect `[x, y, width, height]` to outline, or
+    /// `None` to draw nothing -- selection cleared, or the id resolved to no live
+    /// element this frame (e.g. a document edit removed it).
+    pub rect: Option<[f32; 4]>,
+    /// Outline colour as straight sRGB-normalized RGBA, matching the CSS colour
+    /// convention the rest of the UI paint path stores colours in.
+    pub color: [f32; 4],
+    /// Outline thickness, in layout pixels.
+    pub thickness: f32,
+}
+
+impl Resource for UiDebugHighlight {}

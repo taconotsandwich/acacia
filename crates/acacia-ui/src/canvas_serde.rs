@@ -6,8 +6,8 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_window::WindowId;
 
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {

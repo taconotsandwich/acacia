@@ -10,14 +10,19 @@ use acacia_graph_view::{
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionModifiers,
-    UiActionPayload, UiActionPayloadData, UiActionScroll, UiActionStream, UiDocumentStore,
-    UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiUnitScalar, systems::ui_canvas_sync_system,
-};
 use acacia_ui_style::{CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
+use {
+    acacia_ui_api::{
+        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId,
+        UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+        UiPointerType, UiUnitScalar,
+    },
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionStream,
+        UiDocumentStore, systems::canvas_sync::ui_canvas_sync_system,
+    },
+};
 
 use crate::{
     GraphViewUi, GraphViewUiBundle, graph_view_ui_system, project_graph_view,
@@ -63,7 +68,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     state.set_telemetry(&asset, node, telemetry).unwrap();
 
     let projection = project_graph_view(&asset, &state);
-    let mut mounted = acacia_ui::MountedUiInstance::new(
+    let mut mounted = acacia_ui_mount::MountedUiInstance::new(
         std::sync::Arc::new(crate::projection::document().clone()),
         None,
     );
@@ -95,7 +100,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         .collection_item_handle(view, &crate::projection::key(node), "label")
         .unwrap();
     assert_eq!(
-        acacia_ui::presentation_text(&mounted, label).unwrap(),
+        acacia_ui_mount::presentation_text(&mounted, label).unwrap(),
         "Compute <script id=\"injected\">bad</script> & \"x\""
     );
     let generation = mounted.generation();
@@ -146,7 +151,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     let stream = world.resource_mut::<UiActionStream>();
     assert!(stream.push(
         entity,
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: node_dom_index,
             element: source,
             ..Default::default()
@@ -158,7 +163,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     ));
     assert!(stream.push(
         entity,
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node: node_dom_index,
             element: source,
             ..Default::default()
@@ -199,9 +204,9 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         let view = state.element_handle("variables").unwrap();
-        let records = acacia_ui::presentation_collection(
+        let records = acacia_ui_mount::presentation_collection(
             state,
-            acacia_ui::UiCollectionId::from_name("variables"),
+            acacia_ui_api::UiCollectionId::from_name("variables"),
         )
         .unwrap();
         let handle = state
@@ -230,7 +235,7 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
     }
     assert!(world.resource_mut::<UiActionStream>().push(
         entity,
-        acacia_ui::UiActionSource {
+        acacia_ui_mount::UiActionSource {
             node,
             element: old_handle,
             ..Default::default()

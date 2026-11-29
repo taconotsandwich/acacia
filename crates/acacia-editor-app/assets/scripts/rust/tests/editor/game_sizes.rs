@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui::script::UiPresentationCommands;
+use acacia_ui_script::UiPresentationCommands;
 
 fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     press(app, entity, "game-profile");
@@ -7,7 +7,7 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let list = document.element_handle("game-profile-options").unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(list).unwrap()).element
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(list).unwrap()).element
     };
     app.world
         .resource_mut::<UiPresentationCommands>()
@@ -19,13 +19,13 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
         document
             .collection_item_handle(
                 document.element_handle("game-profile-options").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 "game-profile-option",
             )
             .unwrap_or_else(|| {
                 let snapshot = app
                     .world
-                    .resource::<acacia_ui::script::UiPresentationSnapshot>();
+                    .resource::<acacia_ui_script::UiPresentationSnapshot>();
                 panic!(
                     "missing {key}; list {:?}; rows {:?}",
                     snapshot.element(list),

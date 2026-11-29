@@ -37,7 +37,7 @@ fn assets() -> (TomlCatalog, DelayedAssets) {
     );
     assets.push(ImportedAsset {
         id: CSS_ID.parse().unwrap(),
-        type_name: acacia_ui::CascadingStyleSheets::TYPE_NAME,
+        type_name: acacia_ui_core::CascadingStyleSheets::TYPE_NAME,
         bytes: CSS.to_vec(),
     });
     let mut catalog =

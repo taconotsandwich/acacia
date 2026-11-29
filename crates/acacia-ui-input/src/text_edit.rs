@@ -1,0 +1,162 @@
+use acacia_ui_text::TextComposition;
+use acacia_window::{WindowComposition, WindowTextEvent};
+
+use super::*;
+use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};
+
+/// State the UI's claim on `window`'s text input: an input method should be
+/// capturing keys while one of the window's fields has focus, composing at
+/// `candidate_area`.
+///
+/// Every window composes for itself, so the claim names the window. The claim
+/// is the UI's alone: a field losing focus releases it, and the window keeps
+/// taking text while the game still claims it. The window's state takes the
+/// answer at once, in the frame focus moved in, so whatever runs after input in
+/// that frame -- a script deciding whether a key belongs to a field -- reads
+/// the focus the press just gave.
+pub(super) fn sync_window_text_input(
+    world: &mut acacia_ecs::World,
+    window: acacia_window::WindowId,
+    any_focused_input: bool,
+    candidate_area: Option<acacia_window::WindowCandidateArea>,
+) {
+    let claim = any_focused_input.then_some(acacia_window::TextInputClaim { candidate_area });
+    acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::Ui, claim);
+}
+
+/// Where the platform stands its candidate window for `control`: the caret the
+/// field paints, in that window's physical pixels.
+///
+/// An input method puts its candidates against the text being composed rather
+/// than against the field, so the area it is handed is the caret itself. The
+/// geometry is the one the last paint used, which is the caret the person
+/// composing is looking at.
+pub(super) fn candidate_area(
+    state: &MountedUiInstance,
+    control: u32,
+    scale: f32,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<acacia_window::WindowCandidateArea> {
+    let caret = controls::text_input_caret_rect(state, control)?;
+    let corner = |x: f32, y: f32| {
+        window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport)
+    };
+    let top_left = corner(caret.x, caret.y)?;
+    let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
+    Some(acacia_window::WindowCandidateArea {
+        x: top_left[0] * scale,
+        y: top_left[1] * scale,
+        width: (bottom_right[0] - top_left[0]) * scale,
+        height: (bottom_right[1] - top_left[1]) * scale,
+    })
+}
+
+/// Seat `control`'s caret at the source position the pointer is over, in that
+/// canvas's coordinates. `extend` keeps the selection's anchor, so a drag grows
+/// the range the press that started it collapsed.
+///
+/// `select` is the authored `user-select` policy where the press landed, and it
+/// decides what a pointer may do to the selection at all: `none` seats the
+/// caret and never grows a range out of it, `all` takes the whole value on the
+/// press, and the rest select by pointer as written.
+pub(super) fn place_caret(
+    state: &mut MountedUiInstance,
+    control: u32,
+    position: [f32; 2],
+    extend: bool,
+    select: UserSelect,
+) {
+    let op = match select {
+        // Refusing selection is not refusing editing: the press still seats a
+        // caret, and nothing after it grows a range.
+        UserSelect::None if extend => return,
+        // The whole value at once, and holding the button does not whittle it
+        // back down.
+        UserSelect::All if extend => return,
+        UserSelect::All => TextFieldOp::SelectAll,
+        _ => {
+            let Some(hit) = controls::text_input_hit(state, control, position) else {
+                return;
+            };
+            TextFieldOp::Place {
+                offset: hit.offset,
+                affinity: hit.affinity,
+                extend,
+            }
+        }
+    };
+    apply_op(state, control, op);
+}
+
+/// Reports the control's new committed text when this step changed it. An
+/// uncommitted IME preedit never enters the document, so it never reports a
+/// change; the text a consumer reads is the text the control holds.
+///
+/// The step's text arrived before its key, so the text goes in first.
+pub(super) fn apply_text_input_frame(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    events: &[WindowTextEvent],
+    composition: &WindowComposition,
+    mut keys: TextEditKeys,
+) -> Option<String> {
+    let before = state.direct_text_content(focused);
+    for event in events {
+        match event {
+            WindowTextEvent::Committed(text) => {
+                apply_op(state, focused, TextFieldOp::Commit(text));
+            }
+            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
+        }
+    }
+
+    // A composition still open is not also a time for editing keys: the
+    // preedit owns the field, and the field cannot know that until it is
+    // told.
+    let composing = state
+        .text_field(focused)
+        .is_some_and(TextFieldState::is_composing)
+        || !composition.preedit().is_empty();
+    if !composing {
+        if controls::field_variant::is_multiline(state.view(), focused)
+            && (keys.up || keys.down)
+            && let Some(hit) = controls::vertical_text_hit(state, focused, keys.down)
+        {
+            apply_op(
+                state,
+                focused,
+                TextFieldOp::Place {
+                    offset: hit.offset,
+                    affinity: hit.affinity,
+                    extend: keys.extend,
+                },
+            );
+            keys.up = false;
+            keys.down = false;
+        }
+        apply_op(state, focused, TextFieldOp::Keys(keys));
+    }
+
+    sync_text_composition(state, focused, composition);
+
+    let after = state.direct_text_content(focused);
+    (after != before).then(|| after.unwrap_or_default())
+}
+
+/// Hand the platform's composition state to the field, which is the only place
+/// a preedit is kept.
+fn sync_text_composition(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    composition: &WindowComposition,
+) {
+    if !composition.is_active() || composition.preedit().is_empty() {
+        clear_text_composition(state, focused);
+        return;
+    }
+    let next = TextComposition::new(composition.preedit().to_owned(), composition.selection());
+    apply_op(state, focused, TextFieldOp::Compose(Some(&next)));
+}

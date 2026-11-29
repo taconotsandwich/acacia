@@ -335,7 +335,7 @@ impl HierarchyFixture {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let element = document.element_handle(element).unwrap();
-        acacia_ui::presentation_visible(document, element).unwrap()
+        acacia_ui_mount::presentation_visible(document, element).unwrap()
     }
 
     /// Where each wire crossing window column `x` takes a press, found through

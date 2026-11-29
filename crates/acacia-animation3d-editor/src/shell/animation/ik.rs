@@ -12,8 +12,8 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::presentation::{flag, text};

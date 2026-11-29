@@ -97,7 +97,7 @@ fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
         .ui_document_selection_highlight_rect()
         .expect("beta resolves to a rect");
     renderer.apply_ui_selection_highlight();
-    acacia_ui::systems::ui_paint_system(&mut renderer.app.world);
+    acacia_ui_draw::ui_paint_system(&mut renderer.app.world);
 
     // The amber selection accent, straight sRGB-normalized as the paint path
     // stores colours.

@@ -17,8 +17,8 @@ use std::sync::OnceLock;
 
 use acacia_gpu::TextureStore;
 use acacia_render::FrameTarget;
-use acacia_ui::UiDocumentStore;
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_mount::UiDocumentStore;
 
 use crate::report::{Report, ScenarioReport};
 use crate::rig::{HEIGHT, Rig, WIDTH};

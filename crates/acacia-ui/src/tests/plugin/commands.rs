@@ -1,6 +1,6 @@
 use super::*;
-use crate::{UiCollectionRecord, UiSelectionKey};
 use acacia_ui_api::UiCollectionId;
+use acacia_ui_mount::{UiCollectionRecord, UiSelectionKey};
 
 #[test]
 fn nested_pointer_commands_identify_the_nearest_authored_owner() {
@@ -67,7 +67,7 @@ span { display: block; width: 100px; height: 40px; }
 </ui-template></head><body><div id="rows" data-items="files" data-item-template="file"></div></body></html>"#)));
     app.run_frame(FrameExecution::UpdateOnly);
     let key = UiSelectionKey::Text("notes.txt".into());
-    crate::replace_presentation_collection(
+    acacia_ui_mount::replace_presentation_collection(
         app.world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)

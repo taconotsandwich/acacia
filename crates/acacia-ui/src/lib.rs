@@ -1,26 +1,9 @@
 #![forbid(unsafe_code)]
 
-pub mod action_stream;
-pub mod canvas;
 pub mod canvas_serde;
-pub mod canvas_state;
-pub(crate) mod containers;
-pub mod element_image;
-pub mod extension;
-pub mod geometry_cache;
-pub mod mounted;
-pub mod packages;
 pub mod plugin;
-pub mod popup;
-pub mod presentation;
 mod scene_assets;
-pub mod script;
-pub mod semantics;
-pub mod snapshot;
-pub mod systems;
-pub mod text_renderer;
 mod text_renderer_descriptor;
-pub use text_renderer::TextRenderer;
 pub use text_renderer_descriptor::register_text_renderer_descriptor;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
@@ -40,40 +23,34 @@ pub use acacia_ui_core::{
     CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
 };
 pub use acacia_ui_core::{animation, css_loader, dom, transition};
-pub use acacia_ui_style::{
-    HoverKind, MediaEnvironment, PointerKind, custom_state_id, custom_state_name,
-    intern_custom_state, keyword_identity, longhand_id,
-};
-pub use action_stream::{
+pub use acacia_ui_mount::action_stream::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionRecord, UiActionSource,
     UiActionStream,
 };
-pub use canvas::{
+pub use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
     UiCanvasMountRefusal, register_canvas_components, set_canvas_mount,
 };
-pub use canvas_serde::register_ui_canvas_descriptor;
-pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
-pub use element_image::{
+pub use acacia_ui_mount::canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use acacia_ui_mount::element_image::{
     UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image,
     ui_element_image_pump, ui_element_image_system,
 };
-pub use extension::{
+pub use acacia_ui_mount::extension::{
     UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame,
     UiExtensionRefusal, UiMountedExtension, UiMountedExtensions, ui_extension_system,
 };
-pub use mounted::{
+pub use acacia_ui_mount::mounted::{
     MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange,
     UiCollectionRecord, UiDocumentStore, UiHandleRefusal, UiSelectionKey, UiStyleReservation,
     UiStyleSnapshot,
 };
-pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
-pub use plugin::UiPlugin;
-pub use popup::{
+pub use acacia_ui_mount::packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
+pub use acacia_ui_mount::popup::{
     OpenPopup, PlacedPopup, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupLayer, UiPopupTag,
     place_popup,
 };
-pub use presentation::{
+pub use acacia_ui_mount::presentation::{
     DRAW_ELEMENT, UiBindingValue, UiBindingWrite, UiDrawItem, action_id_for_node,
     apply_presentation_bindings, apply_presentation_collection_diff, clear_presentation_focus,
     clear_presentation_style, move_presentation_focus, presentation_binding, presentation_checked,
@@ -91,21 +68,33 @@ pub use presentation::{
     try_presentation_open_popup, try_presentation_replace_selection,
     try_presentation_scroll_into_view,
 };
-pub use semantics::{
+pub use acacia_ui_mount::semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,
     UiSemanticValue,
 };
-pub use systems::{
-    UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiMediaPreferences, UiPointerCapture,
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+pub use acacia_ui_style::{
+    HoverKind, MediaEnvironment, PointerKind, custom_state_id, custom_state_name,
+    intern_custom_state, keyword_identity, longhand_id,
+};
+pub use canvas_serde::register_ui_canvas_descriptor;
+pub use plugin::UiPlugin;
+pub use {
+    acacia_ui_input::UiPointerCapture, acacia_ui_mount::systems::focus::UiFocusModality,
+    acacia_ui_mount::systems::focus::UiFocusScopeFrame,
+    acacia_ui_mount::systems::focus::UiFocusScopeKind,
+    acacia_ui_mount::systems::hit_test::canvas_position_from_window,
+    acacia_ui_mount::systems::hit_test::hit_test_canvas_at,
+    acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window,
+    acacia_ui_mount::systems::style::UiMediaPreferences,
 };
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
 
-#[cfg(any(test, feature = "test-support"))]
-#[path = "tests/work.rs"]
-pub mod test_support;
+pub use acacia_ui_mount::TextRenderer;
+pub use acacia_ui_script::execute_presentation_message;
 
-pub use script::execute_presentation_message;
+#[cfg(test)]
+#[path = "tests/lib/frame/mod.rs"]
+mod frame_tests;

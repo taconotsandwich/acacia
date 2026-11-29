@@ -5,8 +5,8 @@ use acacia_editor::{
     state::{BuiltinTool, EditorPanelSnapshot},
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 const VIEWS: [&str; 2] = ["3d", "2d"];
 

@@ -16,7 +16,7 @@ authoring = ["dep:acacia-api-desc", "dep:acacia-ui-api"]
 ui = [
     "dep:acacia-api-desc",
     "dep:acacia-ui-api",
-    "dep:acacia-ui",
+    "dep:acacia-ui-mount",
     "dep:acacia-ui-paint",
     "dep:acacia-ui-layout",
     "dep:acacia-ui-style",
@@ -42,7 +42,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 
 # UI surface (optional, on by default).
 acacia-api-desc  = { path = "../acacia-api-desc", optional = true }
-acacia-ui        = { path = "../acacia-ui", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-api    = { path = "../acacia-ui-api", optional = true }
 acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }

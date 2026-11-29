@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Component, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewer};
 use acacia_loader::Handle;
-use acacia_ui::{CompiledUiDocument, UICanvas, UiElementId};
+use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UICanvas};
 
 pub struct GraphViewUi {
     document: Handle<CompiledUiDocument>,

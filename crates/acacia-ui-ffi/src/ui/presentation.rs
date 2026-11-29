@@ -36,12 +36,12 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
         }
     };
     let canvas = acacia_core::Entity::from(canvas_entity);
-    let cursor = acacia_ui::UiActionCursor::new(cursor);
+    let cursor = acacia_ui_api::UiActionCursor::new(cursor);
     // Deliberately not gated on the canvas still being mounted: the last
     // action a canvas publishes is its own `Unmounted`, and a consumer has to
     // be able to read it.
     let read = with_world(
-        |world| match world.get_resource::<acacia_ui::UiActionStream>() {
+        |world| match world.get_resource::<acacia_ui_mount::UiActionStream>() {
             Some(stream) => stream
                 .read(cursor, Some(canvas))
                 .map_err(|error| error.to_string()),
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
         },
     )
     .or_else(|| {
-        acacia_ui::script::UiPresentationProxy::bound().map(|proxy| {
+        acacia_ui_script::UiPresentationProxy::bound().map(|proxy| {
             proxy
                 .read_actions(cursor, Some(canvas))
                 .map_err(|error| error.to_string())
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_ui_presentation_canvas_alive(
     let canvas = acacia_core::Entity::from(canvas_entity);
     with_world(|world| world.is_alive(canvas))
         .or_else(|| {
-            acacia_ui::script::UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas))
+            acacia_ui_script::UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas))
         })
         .map(acacia_scripting_core::FfiBool::from)
         .unwrap_or(acacia_scripting_core::FfiBool::FALSE)

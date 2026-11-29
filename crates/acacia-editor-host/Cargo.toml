@@ -60,6 +60,8 @@ acacia-shader = { path = "../acacia-shader" }
 # the composing editor build turns on.
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 image.workspace = true
 base64.workspace = true

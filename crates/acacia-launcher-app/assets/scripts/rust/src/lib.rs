@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
 
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui::script::{
+use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
+use acacia_ui_script::{
     UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_str,
 };
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiPropertyId};
 
 mod presentation;
 pub mod state;

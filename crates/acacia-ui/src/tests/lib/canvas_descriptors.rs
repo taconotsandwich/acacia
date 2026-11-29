@@ -187,7 +187,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .expect("AssetServer should be registered")
         .load_from_bytes::<CompiledUiDocument>(
             document,
-            &crate::tests::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
+            &acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
         );
     assert!(
         loaded_doc.get().is_some(),
@@ -243,28 +243,28 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
-fn mount(dom: crate::dom::DomTree) -> crate::mounted::MountedUiInstance {
-    crate::mounted::MountedUiInstance::new(
-        std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new())),
+fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::MountedUiInstance {
+    acacia_ui_mount::mounted::MountedUiInstance::new(
+        std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new())),
         None,
     )
 }
 
 /// Every node a fresh mount holds is dirty; clear the column so a single mark
 /// is the only thing in it.
-fn settle(state: &mut crate::mounted::MountedUiInstance) {
+fn settle(state: &mut acacia_ui_mount::mounted::MountedUiInstance) {
     for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
     }
 }
 
-fn dirty(state: &crate::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
+fn dirty(state: &acacia_ui_mount::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
     state.nodes[node as usize].dirty
 }
 
 #[test]
 fn mounted_dirty_propagation() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
     let mut state = mount(dom);
@@ -297,11 +297,11 @@ fn mounted_dirty_propagation() {
 /// beside it, one column per mount.
 #[test]
 fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     let child = dom.add_node(0, "div");
-    let document = std::sync::Arc::new(crate::tests::from_dom(dom, Vec::new()));
-    let mut first = crate::mounted::MountedUiInstance::new(document.clone(), None);
-    let mut second = crate::mounted::MountedUiInstance::new(document, None);
+    let document = std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new()));
+    let mut first = acacia_ui_mount::mounted::MountedUiInstance::new(document.clone(), None);
+    let mut second = acacia_ui_mount::mounted::MountedUiInstance::new(document, None);
     settle(&mut first);
     settle(&mut second);
 
@@ -316,7 +316,7 @@ fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
 
 #[test]
 fn dom_tree_structure() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     assert_eq!(dom.root, 0);
     assert_eq!(dom.node(0).tag, "html");
 
@@ -332,7 +332,7 @@ fn dom_tree_structure() {
 
 #[test]
 fn dom_node_attributes() {
-    let dom = crate::tests::fixture_dom(&crate::tests::document(
+    let dom = acacia_ui_mount::test_support::fixture_dom(&acacia_ui_mount::test_support::document(
         r#"<div id="main" class="container wide" data-x="42">text</div>"#,
     ));
     let main = dom.query_selector("#main").expect("should find #main");
@@ -353,7 +353,7 @@ fn dom_node_attributes() {
 
 #[test]
 fn dirty_propagation_10k_nodes_no_stack_overflow() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
 
     // Build a chain of 10,000 nodes: root -> n1 -> n2 -> ... -> n10000
     let mut parent = 0u32; // root
@@ -407,7 +407,7 @@ fn display_none_skips_painting() {
     // paint_node_cached returns early for display: none, so the node
     // should never produce geometry. We test at the geometry cache level:
     // a node with display: none should not get cached geometry after a paint pass.
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let mut state = mount(dom);
 
@@ -450,7 +450,7 @@ fn display_none_skips_painting() {
 
 #[test]
 fn geometry_cache_replay_produces_identical_geometry() {
-    use crate::geometry_cache::{GeometryCache, NodeGeometry};
+    use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
     use acacia_ui_paint::UiRectInstance;
 
     let mut cache = GeometryCache::new();
@@ -519,7 +519,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
 
 #[test]
 fn style_dirty_propagates_to_descendants() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let grandchild = dom.add_node(child, "span");
     let great_grandchild = dom.add_node(grandchild, "p");
@@ -551,7 +551,7 @@ fn style_dirty_propagates_to_descendants() {
 
 #[test]
 fn style_dirty_propagates_wide_tree() {
-    let mut dom = crate::dom::DomTree::new();
+    let mut dom = acacia_ui_core::dom::DomTree::new();
     let mut leaves = Vec::new();
     for _ in 0..512 {
         let branch = dom.add_node(0, "div");

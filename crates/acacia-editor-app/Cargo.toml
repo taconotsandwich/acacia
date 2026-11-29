@@ -72,6 +72,9 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-script = { path = "../acacia-ui-script" }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
@@ -85,7 +88,6 @@ tracing = { workspace = true }
 linkme.workspace = true
 
 [dev-dependencies]
-acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"] }
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }

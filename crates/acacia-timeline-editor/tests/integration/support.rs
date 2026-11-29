@@ -32,13 +32,13 @@ pub(crate) fn window_focus(app: &mut App, focused: bool) {
 pub(crate) fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui::UiActionSource,
+    source: &acacia_ui_mount::UiActionSource,
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
@@ -58,7 +58,7 @@ pub(crate) fn type_field(
 fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -109,7 +109,7 @@ pub(crate) mod fields {
         document
             .collection_item_handle(
                 document.element_handle("inspector-fields").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(row.key.clone()),
+                &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
                 local,
             )
             .unwrap()
@@ -124,7 +124,7 @@ pub(crate) mod fields {
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -138,7 +138,7 @@ pub(crate) mod field_focus {
 
     fn focused(app: &App) -> Option<UiElementId> {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()[0]
             .focused
             .get()
@@ -197,7 +197,7 @@ pub(crate) mod field_focus {
 
 pub(crate) mod menus {
     use super::*;
-    use acacia_ui::UiSelectionKey;
+    use acacia_ui_mount::UiSelectionKey;
 
     pub(crate) fn point(
         app: &App,
@@ -219,7 +219,8 @@ pub(crate) mod menus {
                     .unwrap()
             })
             .unwrap_or(element);
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -242,12 +243,12 @@ pub(crate) mod notifications {
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
         let width = |handle| {
-            acacia_ui::presentation_element_rect(&app.world, document, handle)
+            acacia_ui_mount::presentation_element_rect(&app.world, document, handle)
                 .unwrap()
                 .width
                 .get()
         };
-        acacia_ui::presentation_collection(
+        acacia_ui_mount::presentation_collection(
             document,
             acacia_ui_api::UiCollectionId::from_name("notifications"),
         )
@@ -265,7 +266,7 @@ pub(crate) mod notifications {
                 .iter()
                 .any(|class| class == "error");
             (
-                acacia_ui::presentation_text(document, label).unwrap(),
+                acacia_ui_mount::presentation_text(document, label).unwrap(),
                 error,
                 width(chip) - width(label),
             )
@@ -278,7 +279,7 @@ pub(crate) mod tooltips {
     use super::*;
 
     /// The text of `node` and everything inside it.
-    fn text(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
         let own = view.text(node).unwrap_or_default().to_owned();
         view.children(node)
             .iter()
@@ -286,7 +287,7 @@ pub(crate) mod tooltips {
     }
 
     /// The words a tooltip shows.
-    fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+    fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
         if view
             .classes(node)
             .iter()

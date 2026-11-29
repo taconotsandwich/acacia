@@ -7,7 +7,7 @@ use acacia_editor_host::{
         EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
     },
 };
-use acacia_ui::script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
+use acacia_ui_script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
 use std::{any::Any, rc::Rc};
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ impl PresentationEndpoint for EditorPresentation {
 
     fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, String> {
         self.0
-            .read_actions(acacia_ui::UiActionCursor::new(cursor), Some(canvas))
+            .read_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(canvas))
             .map_err(|error| error.to_string())
     }
 }
@@ -96,7 +96,7 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
                 overlays,
                 settings_page,
             ) {
-                acacia_ui::script::apply_presentation_messages(world, &messages);
+                acacia_ui_script::apply_presentation_messages(world, &messages);
             }
         }
     }

@@ -12,11 +12,11 @@ fn pointer_click_reaches_tabs_through_the_dock_layers() {
         let tab = document
             .collection_item_handle(
                 tabs,
-                &acacia_ui::UiSelectionKey::Text("log".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("log".into()),
                 "dock-tab",
             )
             .unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, tab).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -57,11 +57,11 @@ fn authored_tabs_address_their_panel_and_native_window() {
         let tab = document
             .collection_item_handle(
                 tabs,
-                &acacia_ui::UiSelectionKey::Text("viewport".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("viewport".into()),
                 "dock-tab",
             )
             .unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(tab).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(tab).unwrap())
     };
     finish_field(
         &mut app,
@@ -149,15 +149,16 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let collection = document.element_handle("dock-extensions").unwrap();
-        let key = acacia_ui::UiSelectionKey::Text("fixture.window".into());
+        let key = acacia_ui_mount::UiSelectionKey::Text("fixture.window".into());
         let panel = document
             .collection_item_handle(collection, &key, "dock-extension")
             .unwrap();
         let message = document
             .collection_item_handle(collection, &key, "dock-extension-error")
             .unwrap();
-        let bounds = acacia_ui::presentation_element_rect(&app.world, document, panel).unwrap();
-        let area = acacia_ui::presentation_element_rect(
+        let bounds =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, panel).unwrap();
+        let area = acacia_ui_mount::presentation_element_rect(
             &app.world,
             document,
             document.element_handle("dock-area").unwrap(),
@@ -168,7 +169,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
         assert!((bounds.width.get() - rect[2]).abs() < 1.0);
         assert!((bounds.height.get() - rect[3]).abs() < 1.0);
         assert_eq!(
-            acacia_ui::presentation_text(document, message).as_deref(),
+            acacia_ui_mount::presentation_text(document, message).as_deref(),
             Ok(error)
         );
         assert!(document.is_visible_at(document.resolve(message).unwrap()));
@@ -234,14 +235,14 @@ fn open_panel_window(
         canvas,
         UICanvas {
             document,
-            mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: window,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [520.0, 620.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -324,11 +325,11 @@ fn each_window_keeps_its_own_hover() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(main).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
-        let key = acacia_ui::UiSelectionKey::Text(panel.into());
+        let key = acacia_ui_mount::UiSelectionKey::Text(panel.into());
         let tab = document
             .collection_item_handle(tabs, &key, "dock-tab")
             .unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, tab).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -338,7 +339,8 @@ fn each_window_keeps_its_own_hover() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let handle = document.element_handle("dock-redock").unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, handle).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
         (
             document.resolve(handle).unwrap(),
             [
@@ -411,7 +413,7 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
-        let key = acacia_ui::UiSelectionKey::Text("inspector".into());
+        let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
         (
             document.element_handle("dock-redock").unwrap(),
             document
@@ -440,11 +442,12 @@ fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
     let rect = |element| {
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     };
     let tabs = document.element_handle("dock-tabs").unwrap();
-    let key = acacia_ui::UiSelectionKey::Text("inspector".into());
+    let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
     let tab = rect(
         document
             .collection_item_handle(tabs, &key, "dock-tab")

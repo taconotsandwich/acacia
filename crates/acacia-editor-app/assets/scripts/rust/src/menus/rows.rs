@@ -1,7 +1,7 @@
 //! The rows of a menu: their keys, how they publish, and how the arrow keys
 //! step over them.
 
-use acacia_ui::script::UiCollectionRow;
+use acacia_ui_script::UiCollectionRow;
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
 /// The row Slint's arrow keys move to from `current`: they wrap, and step

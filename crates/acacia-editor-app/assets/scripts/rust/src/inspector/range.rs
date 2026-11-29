@@ -7,12 +7,12 @@ use std::collections::BTreeMap;
 
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton,
     UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::collection_elements::{CollectionElements, SetStyle};
 
@@ -244,7 +244,8 @@ impl Ranges {
             };
             commands.set(
                 element,
-                acacia_ui::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
+                acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" })
+                    .unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::percent(fraction * 100.0),
                 )),

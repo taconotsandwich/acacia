@@ -1,4 +1,4 @@
-use acacia_ui::script::UiPresentationCommands;
+use acacia_ui_script::UiPresentationCommands;
 
 /// The frame the shell asks for right after the one it runs, and why.
 ///

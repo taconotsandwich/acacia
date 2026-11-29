@@ -2,7 +2,7 @@
 [private, group("viewport")]
 [metadata("id=viewport.canvas-pointer-mapping", "timeout=720", "host=per-host", "kind=libtest")]
 viewport-canvas-pointer-mapping:
-    cargo test -p acacia-ui scaled_overlay_pointer_maps_viewport_position_to_canvas_layout --locked
+    cargo test -p acacia-ui-mount scaled_overlay_pointer_maps_viewport_position_to_canvas_layout --locked
 
 # editor shell viewport reload model
 [private, group("viewport")]

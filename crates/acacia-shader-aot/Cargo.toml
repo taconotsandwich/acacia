@@ -30,7 +30,7 @@ render-tests = [
     "dep:acacia-environment",
     "dep:acacia-gpu-test-support",
     "dep:acacia-mesh",
-    "dep:acacia-ui",
+    "dep:acacia-ui-draw", "dep:acacia-ui", "dep:acacia-ui-mount", "dep:acacia-ui-api",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
     "dep:acacia-ui-text",
@@ -268,6 +268,9 @@ acacia-environment = { path = "../acacia-environment", features = ["runtime-rend
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-draw = { path = "../acacia-ui-draw", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"], optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", optional = true }

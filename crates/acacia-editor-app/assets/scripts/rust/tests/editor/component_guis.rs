@@ -197,7 +197,7 @@ pub(super) fn click_document(
     let (canvas, status, center) = {
         let store = app.world.resource::<UiDocumentStore>();
         let shell = store.get(entity).unwrap();
-        let slot = acacia_ui::presentation_element_rect(&app.world, shell, host).unwrap();
+        let slot = acacia_ui_mount::presentation_element_rect(&app.world, shell, host).unwrap();
         let (canvas, document) = store
             .iter()
             .find(|(canvas, document)| {
@@ -212,10 +212,11 @@ pub(super) fn click_document(
         let fire = document.element_handle("turret-fire").unwrap();
         let status = document.element_handle("turret-status").unwrap();
         assert_eq!(
-            acacia_ui::presentation_text(document, status).as_deref(),
+            acacia_ui_mount::presentation_text(document, status).as_deref(),
             Ok("idle")
         );
-        let bounds = acacia_ui::presentation_element_rect(&app.world, document, fire).unwrap();
+        let bounds =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, fire).unwrap();
         assert!(
             bounds.x >= slot.x
                 && bounds.y >= slot.y
@@ -237,7 +238,7 @@ pub(super) fn click_document(
     click_at(app, center);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(store.get(canvas).unwrap(), status).as_deref(),
+        acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), status).as_deref(),
         Ok("fired"),
         "the click ran the editor's handler and presented its change"
     );

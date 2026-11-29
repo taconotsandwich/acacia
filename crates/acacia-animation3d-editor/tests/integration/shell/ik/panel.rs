@@ -18,8 +18,8 @@ use acacia_graph::{
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::GraphSchemaHooks;
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationCommands;
 
 const SKELETON: &str = "acacia.animation3d.skeleton";
 const GRAPH: &str = "assets/graphs/ik.acaciadata";
@@ -213,7 +213,7 @@ impl Panel {
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
     }
@@ -226,7 +226,7 @@ impl Panel {
     pub fn rect(&self, element: UiElementId) -> [f32; 4] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&self.app.world, document, element);
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element);
         let rect = rect.unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
@@ -239,13 +239,13 @@ impl Panel {
     pub fn shown(&self, element: UiElementId) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_element_rect(&self.app.world, document, element)
+        acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     }
 
     pub fn text_of(&self, element: UiElementId) -> String {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
+        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
     }
 
     pub fn text(&self, id: &str) -> String {
@@ -322,7 +322,7 @@ impl Panel {
         let source = {
             let store = self.app.world.resource::<UiDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            acacia_ui::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
         };
         type_field(&mut self.app, self.entity, &source, value);
         submit_field(&mut self.app, self.entity, source);

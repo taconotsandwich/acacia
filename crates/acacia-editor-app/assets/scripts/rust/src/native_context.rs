@@ -1,7 +1,7 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands};
 use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
 
 #[derive(Clone)]

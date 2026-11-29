@@ -97,13 +97,13 @@ fn shown(frame: &PlayFrame) -> Vec<&'static str> {
     let [canvas] = frame.ui_canvases.as_slice() else {
         return Vec::new();
     };
-    let mut mirrored = acacia_ui::MountedUiInstance::new(
+    let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
         Arc::new(acacia_editor_test_support::ui_documents::document(
             "<html><body></body></html>",
         )),
         None,
     );
-    acacia_ui::snapshot::restore(&mut mirrored, &canvas.presentation).unwrap();
+    acacia_ui_mount::snapshot::restore(&mut mirrored, &canvas.presentation).unwrap();
     ELEMENTS
         .into_iter()
         .filter(|element| mirrored.element_handle(element).is_some())

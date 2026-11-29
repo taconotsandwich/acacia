@@ -6,8 +6,8 @@ use acacia_editor::{
     presentation::timeline::TimelineSelection,
     state::{TimelineClipView, TimelinePanelView},
 };
-use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::UiElementId;
+use acacia_ui_script::UiPresentationCommands;
 
 const FIELDS: &str = "timeline-fields";
 
@@ -105,7 +105,7 @@ impl Panel {
         document
             .collection_item_handle(
                 document.element_handle(collection).unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 id,
             )
             .unwrap_or_else(|| panic!("no element {id} in row {key} of {collection}"))
@@ -113,7 +113,7 @@ impl Panel {
 
     pub(super) fn text_of(&self, element: UiElementId) -> String {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
+        acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
     }
 
     pub(super) fn text(&self, id: &str) -> String {
@@ -126,13 +126,14 @@ impl Panel {
 
     pub(super) fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_visible(store.get(self.entity).unwrap(), self.element(id)).unwrap()
+        acacia_ui_mount::presentation_visible(store.get(self.entity).unwrap(), self.element(id))
+            .unwrap()
     }
 
-    pub(super) fn rect(&self, element: UiElementId) -> acacia_ui::UiElementRect {
+    pub(super) fn rect(&self, element: UiElementId) -> acacia_ui_api::UiElementRect {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap()
+        acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap()
     }
 
     pub(super) fn centre(&self, element: UiElementId) -> [f32; 2] {
@@ -237,7 +238,7 @@ impl Panel {
     fn first_toast(&self) -> Option<UiElementId> {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        let toasts = acacia_ui::presentation_collection(
+        let toasts = acacia_ui_mount::presentation_collection(
             document,
             acacia_ui_api::UiCollectionId::from_name("notifications"),
         )

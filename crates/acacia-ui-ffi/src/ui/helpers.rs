@@ -43,53 +43,53 @@ pub struct FfiUiCanvasMount {
     pub element_generation: u32,
 }
 
-pub(crate) fn render_mode_to_u8(mode: acacia_ui::RenderMode) -> u8 {
+pub(crate) fn render_mode_to_u8(mode: acacia_ui_mount::RenderMode) -> u8 {
     match mode {
-        acacia_ui::RenderMode::ScreenSpaceOverlay => 0,
-        acacia_ui::RenderMode::ScreenSpaceCamera => 1,
-        acacia_ui::RenderMode::WorldSpace => 2,
+        acacia_ui_mount::RenderMode::ScreenSpaceOverlay => 0,
+        acacia_ui_mount::RenderMode::ScreenSpaceCamera => 1,
+        acacia_ui_mount::RenderMode::WorldSpace => 2,
     }
 }
 
-pub(crate) fn u8_to_render_mode(v: u8) -> Option<acacia_ui::RenderMode> {
+pub(crate) fn u8_to_render_mode(v: u8) -> Option<acacia_ui_mount::RenderMode> {
     match v {
-        0 => Some(acacia_ui::RenderMode::ScreenSpaceOverlay),
-        1 => Some(acacia_ui::RenderMode::ScreenSpaceCamera),
-        2 => Some(acacia_ui::RenderMode::WorldSpace),
+        0 => Some(acacia_ui_mount::RenderMode::ScreenSpaceOverlay),
+        1 => Some(acacia_ui_mount::RenderMode::ScreenSpaceCamera),
+        2 => Some(acacia_ui_mount::RenderMode::WorldSpace),
         _ => None,
     }
 }
 
-pub(crate) fn scale_mode_to_u8(mode: acacia_ui::CanvasScaleMode) -> u8 {
+pub(crate) fn scale_mode_to_u8(mode: acacia_ui_mount::CanvasScaleMode) -> u8 {
     match mode {
-        acacia_ui::CanvasScaleMode::ConstantPixelSize => 0,
-        acacia_ui::CanvasScaleMode::ScaleWithScreenSize => 1,
-        acacia_ui::CanvasScaleMode::ConstantPhysicalSize => 2,
+        acacia_ui_mount::CanvasScaleMode::ConstantPixelSize => 0,
+        acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize => 1,
+        acacia_ui_mount::CanvasScaleMode::ConstantPhysicalSize => 2,
     }
 }
 
-pub(crate) fn u8_to_scale_mode(v: u8) -> Option<acacia_ui::CanvasScaleMode> {
+pub(crate) fn u8_to_scale_mode(v: u8) -> Option<acacia_ui_mount::CanvasScaleMode> {
     match v {
-        0 => Some(acacia_ui::CanvasScaleMode::ConstantPixelSize),
-        1 => Some(acacia_ui::CanvasScaleMode::ScaleWithScreenSize),
-        2 => Some(acacia_ui::CanvasScaleMode::ConstantPhysicalSize),
+        0 => Some(acacia_ui_mount::CanvasScaleMode::ConstantPixelSize),
+        1 => Some(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize),
+        2 => Some(acacia_ui_mount::CanvasScaleMode::ConstantPhysicalSize),
         _ => None,
     }
 }
 
-pub(crate) fn screen_match_mode_to_u8(mode: acacia_ui::CanvasScreenMatchMode) -> u8 {
+pub(crate) fn screen_match_mode_to_u8(mode: acacia_ui_mount::CanvasScreenMatchMode) -> u8 {
     match mode {
-        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight => 0,
-        acacia_ui::CanvasScreenMatchMode::Expand => 1,
-        acacia_ui::CanvasScreenMatchMode::Shrink => 2,
+        acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight => 0,
+        acacia_ui_mount::CanvasScreenMatchMode::Expand => 1,
+        acacia_ui_mount::CanvasScreenMatchMode::Shrink => 2,
     }
 }
 
-pub(crate) fn u8_to_screen_match_mode(v: u8) -> Option<acacia_ui::CanvasScreenMatchMode> {
+pub(crate) fn u8_to_screen_match_mode(v: u8) -> Option<acacia_ui_mount::CanvasScreenMatchMode> {
     match v {
-        0 => Some(acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight),
-        1 => Some(acacia_ui::CanvasScreenMatchMode::Expand),
-        2 => Some(acacia_ui::CanvasScreenMatchMode::Shrink),
+        0 => Some(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight),
+        1 => Some(acacia_ui_mount::CanvasScreenMatchMode::Expand),
+        2 => Some(acacia_ui_mount::CanvasScreenMatchMode::Shrink),
         _ => None,
     }
 }
@@ -112,7 +112,7 @@ pub(crate) fn bits_to_optional_entity(bits: u64) -> Option<acacia_core::Entity> 
 pub(crate) fn ui_document_handle(
     world: &acacia_ecs::World,
     document_id: [u8; 16],
-) -> acacia_loader::Handle<acacia_ui::CompiledUiDocument> {
+) -> acacia_loader::Handle<acacia_ui_core::CompiledUiDocument> {
     let asset_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(document_id));
     if asset_id == acacia_core::AssetId::NIL {
         return acacia_loader::Handle::new(asset_id);
@@ -120,7 +120,7 @@ pub(crate) fn ui_document_handle(
 
     world
         .get_resource::<acacia_loader::AssetServer>()
-        .map(|server| server.load::<acacia_ui::CompiledUiDocument>(asset_id))
+        .map(|server| server.load::<acacia_ui_core::CompiledUiDocument>(asset_id))
         .unwrap_or_else(|| acacia_loader::Handle::new(asset_id))
 }
 
@@ -176,10 +176,10 @@ pub(crate) fn validate_world_placement(
 }
 
 pub(crate) fn validate_screen_space_camera_target(
-    mode: acacia_ui::RenderMode,
+    mode: acacia_ui_mount::RenderMode,
     target_camera: Option<acacia_core::Entity>,
 ) -> Result<(), StatusCode> {
-    if mode == acacia_ui::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
+    if mode == acacia_ui_mount::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
         set_last_error("screen-space camera UICanvas requires target_camera");
         return Err(StatusCode::InvalidArgument);
     }
@@ -187,10 +187,10 @@ pub(crate) fn validate_screen_space_camera_target(
 }
 
 pub(crate) fn validate_world_space_placement(
-    mode: acacia_ui::RenderMode,
+    mode: acacia_ui_mount::RenderMode,
     world_placement: Option<acacia_core::Entity>,
 ) -> Result<(), StatusCode> {
-    if mode == acacia_ui::RenderMode::WorldSpace && world_placement.is_none() {
+    if mode == acacia_ui_mount::RenderMode::WorldSpace && world_placement.is_none() {
         set_last_error("world-space UICanvas requires world_placement");
         return Err(StatusCode::InvalidArgument);
     }
@@ -225,7 +225,10 @@ pub(crate) fn require_canvas(
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if world.get_component::<acacia_ui::UICanvas>(entity).is_none() {
+    if world
+        .get_component::<acacia_ui_mount::UICanvas>(entity)
+        .is_none()
+    {
         set_last_error("entity has no UICanvas");
         return Err(StatusCode::ComponentNotFound);
     }

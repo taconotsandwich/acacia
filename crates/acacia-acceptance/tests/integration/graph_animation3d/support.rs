@@ -5,8 +5,8 @@ use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_graph_editor::session::GraphEditing;
-use acacia_ui::UiDocumentStore;
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_mount::UiDocumentStore;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
@@ -137,7 +137,7 @@ pub(crate) fn item(
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -150,7 +150,7 @@ pub(crate) fn rect(
 ) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
@@ -179,10 +179,13 @@ pub(crate) fn rows(
     app: &App,
     canvas: acacia_core::Entity,
     name: &str,
-) -> Vec<acacia_ui::UiCollectionRecord> {
+) -> Vec<acacia_ui_mount::UiCollectionRecord> {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name))
-        .unwrap()
+    acacia_ui_mount::presentation_collection(
+        store.get(canvas).unwrap(),
+        UiCollectionId::from_name(name),
+    )
+    .unwrap()
 }
 
 /// The text a row of `group` shows in `field`.
@@ -196,10 +199,10 @@ pub(crate) fn row_text(
     let rows = rows(app, entity, group);
     let row = rows
         .iter()
-        .find(|row| row.key == acacia_ui::UiSelectionKey::Text(key.into()))
+        .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
         .unwrap_or_else(|| panic!("{group} has no row {key}"));
     match row.field(UiCollectionFieldId::from_name(field)) {
-        Some(acacia_ui::UiBindingValue::Text(text)) => text.clone(),
+        Some(acacia_ui_mount::UiBindingValue::Text(text)) => text.clone(),
         other => panic!("{group} row {key} field {field}: {other:?}"),
     }
 }

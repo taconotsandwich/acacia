@@ -7,7 +7,7 @@ use acacia_editor::{
     presentation::inspector::{ArrayActions, component_array_op_from},
     state::ComponentArrayOp,
 };
-use acacia_ui::script::UiCollectionRow;
+use acacia_ui_script::UiCollectionRow;
 
 /// The operation a list button asks of the element at `index`, -1 on the header.
 pub fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {

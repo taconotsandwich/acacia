@@ -9,8 +9,8 @@ use acacia_editor::presentation::{
     inspector::{InspectorPanel, InspectorRow},
 };
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui::{UiDocumentStore, UiSelectionKey};
 use acacia_ui_api::UiElementId;
+use acacia_ui_mount::{UiDocumentStore, UiSelectionKey};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
@@ -41,7 +41,7 @@ fn secondary(app: &mut App, point: [f32; 2]) {
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_visible(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
@@ -85,7 +85,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
@@ -95,7 +95,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
 fn center(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -113,7 +113,7 @@ fn menu_point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<
                 .unwrap()
         })
         .unwrap_or(element);
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -163,13 +163,13 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     let options = named(&app, entity, "component-options");
     let offset = |app: &App| {
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .element(options)
             .unwrap()
             .scroll_y
     };
     app.world
-        .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
         .set_scroll_offset(options, [0.0, 76.0]);
     run_until_idle(&mut app);
     assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));

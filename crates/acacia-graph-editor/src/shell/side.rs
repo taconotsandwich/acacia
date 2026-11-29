@@ -13,8 +13,8 @@ use crate::{
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::{

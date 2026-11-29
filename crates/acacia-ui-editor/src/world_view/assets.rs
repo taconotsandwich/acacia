@@ -15,7 +15,7 @@ impl WorldViewExtension for UiDocumentAssets {
     fn preload_assets(&self, world: &World) {
         if let Some(server) = world.get_resource::<AssetServer>() {
             for id in ui_document_refs(world) {
-                server.load::<acacia_ui::CompiledUiDocument>(id);
+                server.load::<acacia_ui_core::CompiledUiDocument>(id);
             }
         }
     }
@@ -28,7 +28,7 @@ impl WorldViewExtension for UiDocumentAssets {
         };
         match world.get_resource::<AssetServer>() {
             Some(server) => {
-                status.count_handles::<acacia_ui::CompiledUiDocument>(&server, &documents)
+                status.count_handles::<acacia_ui_core::CompiledUiDocument>(&server, &documents)
             }
             None => status.missing += documents.len(),
         }
@@ -38,7 +38,7 @@ impl WorldViewExtension for UiDocumentAssets {
 
 fn ui_document_refs(world: &World) -> HashSet<AssetId> {
     let mut documents = HashSet::new();
-    world.for_each_instance::<acacia_ui::UICanvas>(IncludeInactive, |_, canvas| {
+    world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL {
             documents.insert(id);

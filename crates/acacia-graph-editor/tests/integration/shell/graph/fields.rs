@@ -95,7 +95,7 @@ pub(super) fn open_filtered_picker(
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui::UiActionSource::new(
+        acacia_ui_mount::UiActionSource::new(
             document,
             document
                 .resolve(document.element_handle("picker-filter").unwrap())
@@ -128,7 +128,7 @@ fn reference_label(app: &App, entity: acacia_core::Entity, row: &str) -> String 
         "graph-property-reference",
     );
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui::presentation_text(store.get(entity).unwrap(), element).unwrap()
+    acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
 /// The element values the rows of `sequence` show, in row order.
@@ -144,11 +144,11 @@ fn shown_list(app: &App, entity: acacia_core::Entity, list: &str) -> Vec<String>
         .map_while(|index| {
             document.collection_item_handle(
                 view,
-                &acacia_ui::UiSelectionKey::Text(format!("{ROW}:{list}\n{index}")),
+                &acacia_ui_mount::UiSelectionKey::Text(format!("{ROW}:{list}\n{index}")),
                 "graph-property-value",
             )
         })
-        .map(|element| acacia_ui::presentation_text(document, element).unwrap())
+        .map(|element| acacia_ui_mount::presentation_text(document, element).unwrap())
         .collect()
 }
 

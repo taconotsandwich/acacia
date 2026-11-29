@@ -17,7 +17,7 @@ fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
     );
     assert!(
         app.world
-            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .get_resource::<acacia_ui_mount::UiDocumentAssets>()
             .is_some()
     );
 }

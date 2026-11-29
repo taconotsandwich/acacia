@@ -66,16 +66,16 @@ fn clip_rect(
     let document = store.get(entity).unwrap();
     let view = document.element_handle("timeline-clips").unwrap();
     let item = document
-        .collection_item_handle(view, &acacia_ui::UiSelectionKey::Text(key), local)
+        .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text(key), local)
         .unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, item).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap()
 }
 
 pub(super) fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let ruler = document.element_handle("timeline-ruler").unwrap();
-    (acacia_ui::presentation_element_rect(&app.world, document, ruler)
+    (acacia_ui_mount::presentation_element_rect(&app.world, document, ruler)
         .unwrap()
         .width
         .get()
@@ -369,8 +369,8 @@ fn node_rect(
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.dom().query_selector(selector).unwrap();
-    let element = acacia_ui::UiActionSource::new(document, node).element;
-    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    let element = acacia_ui_mount::UiActionSource::new(document, node).element;
+    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
 /// The rect of the element `local` in the item `key` of the collection `view`.
@@ -386,18 +386,18 @@ fn item_rect(
     let item = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, item).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap()
 }
 
 fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(id).unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, element).unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
 /// The middle of the body of the timeline's `index`th clip.

@@ -5,13 +5,13 @@ use crate::format::VideoCodec;
 use crate::presentation::VideoFit;
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_loader::AssetServer;
-use acacia_ui::UiDocumentStore;
+use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_paint::UiImageSource;
 const VIDEO_TAG: &str = "video";
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
-use acacia_ui::RenderMode;
-use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::RenderMode;
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
@@ -31,7 +31,7 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
     world.insert_resource(UiDocumentStore::new());
-    let mut extensions = acacia_ui::UiMountedExtensions::new();
+    let mut extensions = acacia_ui_mount::UiMountedExtensions::new();
     extensions.register(Box::new(crate::VideoUiExtension));
     world.insert_resource(extensions);
 
@@ -41,11 +41,11 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
         .get_resource_mut::<UiDocumentStore>()
         .expect("document store")
         .insert(entity, canvas);
-    acacia_ui::systems::ui_style_resolution_system(&mut world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     (world, entity)
 }
 
-fn video_index(canvas: &acacia_ui::MountedUiInstance) -> u32 {
+fn video_index(canvas: &acacia_ui_mount::MountedUiInstance) -> u32 {
     canvas
         .dom()
         .nodes
@@ -87,10 +87,10 @@ fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str)
         .get_resource_mut::<UiDocumentStore>()
         .expect("document store")
         .insert(entity, canvas);
-    acacia_ui::systems::ui_style_resolution_system(world);
+    acacia_ui_mount::systems::style::ui_style_resolution_system(world);
 }
 
-fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
+fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
             .expect("video authoring manifest");
@@ -101,13 +101,13 @@ fn build_canvas(markup: &str) -> acacia_ui::MountedUiInstance {
         None,
         UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+            scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
             reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+            screen_match_mode: acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 1.0,
             world_size: [0.0, 0.0],
@@ -131,7 +131,7 @@ fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         world.resource::<AssetServer>().process_dependencies();
-        acacia_ui::ui_extension_system(world);
+        acacia_ui_mount::ui_extension_system(world);
         if condition(world) {
             return;
         }
@@ -252,7 +252,7 @@ fn creates_streaming_playback_and_marks_node() {
     drop(replacement);
     drop(handle);
     set_video_src(&mut world, entity, "");
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert!(
         world
             .resource::<AssetServer>()
@@ -273,7 +273,7 @@ fn supports_multiple_video_surfaces() {
     );
     let (mut world, _) = world_with_video(&markup);
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     assert_eq!(streaming_count(&world), 2);
     {
@@ -344,7 +344,7 @@ fn missing_source_reports_error() {
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let state = world.resource::<VideoState>();
     assert!(state.sessions.is_empty());
@@ -356,7 +356,7 @@ fn missing_source_reports_error() {
     assert_eq!(error_count, 1);
     drop(state);
 
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     let repeated_count = {
         let state = world.resource::<VideoState>();
         state
@@ -401,7 +401,7 @@ fn disappearing_or_empty_node_releases_stream() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(streaming_count(&world), 1);
     let asset_id = world
         .resource::<VideoState>()
@@ -416,9 +416,9 @@ fn disappearing_or_empty_node_releases_stream() {
         video.to_string_lossy()
     );
     reload_document(&mut world, entity, &replacement);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     set_video_src(&mut world, entity, "");
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
     assert!(world.resource::<VideoState>().sessions.is_empty());
     assert_eq!(streaming_count(&world), 0);
     assert!(
@@ -488,7 +488,7 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
         .park_at(MARK);
 
     reload_document(&mut world, entity, &after);
-    acacia_ui::ui_extension_system(&mut world);
+    acacia_ui_mount::ui_extension_system(&mut world);
 
     let dom_index = world
         .resource::<UiDocumentStore>()

@@ -5,15 +5,19 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader,
-    MountedUiInstance, RenderMode, UICanvas, UiActionRecord, UiActionStream, UiDocumentStore,
-    UiElementId, UiPlugin,
-};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind,
     WindowId, WindowInputFrames, WindowState, Windows,
+};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_api::UiElementId,
+    acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas,
+        UiActionRecord, UiActionStream, UiDocumentStore,
+    },
 };
 
 pub const SECONDARY: WindowId = WindowId(2);
@@ -188,9 +192,12 @@ impl Fixture {
     }
 
     pub fn physical_center(&self, name: &str) -> [f32; 2] {
-        let rect =
-            acacia_ui::presentation_element_rect(&self.app.world, &self.state(), self.handle(name))
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(
+            &self.app.world,
+            &self.state(),
+            self.handle(name),
+        )
+        .unwrap();
         [
             (rect.x + rect.width.get() * 0.5) * self.scale,
             (rect.y + rect.height.get() * 0.5) * self.scale,

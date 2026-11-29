@@ -4,8 +4,8 @@ use acacia_editor_host::{
     game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
 };
 use acacia_graph::VariableId;
-use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_script::UiActionEvent;
 use acacia_window::{WindowId, WindowInputFrames};
 use glam::Vec3;
 

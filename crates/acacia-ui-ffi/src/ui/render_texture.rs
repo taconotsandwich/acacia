@@ -20,8 +20,8 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
 ) -> StatusCode {
     set_image(
         canvas_entity,
-        acacia_ui::UiElementId::new(element_slot, element_generation),
-        (texture != 0).then_some(acacia_ui::UiElementImage::RenderTexture(texture)),
+        acacia_ui_api::UiElementId::new(element_slot, element_generation),
+        (texture != 0).then_some(acacia_ui_mount::UiElementImage::RenderTexture(texture)),
     )
 }
 
@@ -42,22 +42,22 @@ pub extern "C" fn acacia_ui_element_texture_set(
 ) -> StatusCode {
     set_image(
         canvas_entity,
-        acacia_ui::UiElementId::new(element_slot, element_generation),
-        (texture != 0).then_some(acacia_ui::UiElementImage::Texture(texture)),
+        acacia_ui_api::UiElementId::new(element_slot, element_generation),
+        (texture != 0).then_some(acacia_ui_mount::UiElementImage::Texture(texture)),
     )
 }
 
 fn set_image(
     canvas_entity: FfiEntity,
-    element: acacia_ui::UiElementId,
-    image: Option<acacia_ui::UiElementImage>,
+    element: acacia_ui_api::UiElementId,
+    image: Option<acacia_ui_mount::UiElementImage>,
 ) -> StatusCode {
     match with_world_mut(|world| {
         let canvas = acacia_core::Entity::from(canvas_entity);
         if let Err(status) = require_canvas(world, canvas) {
             return status;
         }
-        match acacia_ui::set_element_image(world, canvas, element, image) {
+        match acacia_ui_mount::set_element_image(world, canvas, element, image) {
             Ok(()) => StatusCode::Ok,
             Err(refusal) => {
                 set_last_error(&refusal.to_string());

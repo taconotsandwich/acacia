@@ -32,13 +32,13 @@ pub(crate) fn window_focus(app: &mut App, focused: bool) {
 pub(crate) fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui::UiActionSource,
+    source: &acacia_ui_mount::UiActionSource,
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
@@ -57,9 +57,9 @@ pub(crate) fn type_field(
 pub(crate) fn submit_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: acacia_ui::UiActionSource,
+    source: acacia_ui_mount::UiActionSource,
 ) {
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     assert!(stream.push(
         entity,
@@ -121,7 +121,7 @@ pub(crate) mod fields {
         document
             .collection_item_handle(
                 document.element_handle("inspector-fields").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(row.key.clone()),
+                &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
                 local,
             )
             .unwrap()
@@ -136,7 +136,7 @@ pub(crate) mod fields {
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui::script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -154,7 +154,8 @@ pub(crate) mod hierarchy {
     ) -> [f32; 2] {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -184,7 +185,7 @@ pub(crate) mod hierarchy_rows {
 
 pub(crate) mod menus {
     use super::*;
-    use acacia_ui::UiSelectionKey;
+    use acacia_ui_mount::UiSelectionKey;
 
     pub(crate) fn point(
         app: &App,
@@ -206,7 +207,8 @@ pub(crate) mod menus {
                     .unwrap()
             })
             .unwrap_or(element);
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,
@@ -234,7 +236,7 @@ pub(crate) mod pickers {
         document
             .collection_item_handle(
                 document.element_handle(view).unwrap(),
-                &acacia_ui::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
                 local,
             )
             .unwrap()
@@ -248,7 +250,8 @@ pub(crate) mod pickers {
         let point = {
             let store = app.world.resource::<UiDocumentStore>();
             let document = store.get(entity).unwrap();
-            let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+            let rect =
+                acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
             [
                 rect.x + rect.width.get() / 2.0,
                 rect.y + rect.height.get() / 2.0,
@@ -276,7 +279,7 @@ pub(crate) mod pickers {
         let source = {
             let store = app.world.resource::<UiDocumentStore>();
             let document = store.get(entity).unwrap();
-            acacia_ui::UiActionSource::new(
+            acacia_ui_mount::UiActionSource::new(
                 document,
                 document
                     .resolve(document.element_handle("picker-filter").unwrap())

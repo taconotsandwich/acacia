@@ -4,12 +4,12 @@ pub(crate) mod style;
 mod telemetry;
 
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewState};
-use acacia_ui::{
-    MountedUiInstance, UiBindingValue, UiCollectionFieldId, UiCollectionId, UiCollectionRecord,
-    UiCommandError, UiElementId, UiSelectionKey,
-};
 use acacia_ui_core::CompiledUiDocument;
 use std::sync::LazyLock;
+use {
+    acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId},
+    acacia_ui_mount::{MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey},
+};
 
 pub(crate) const TOP_BAR_HEIGHT: f32 = 36.0;
 pub(crate) const NODE_HEADER_HEIGHT: f32 = 38.0;
@@ -71,7 +71,7 @@ impl GraphViewUiProjection {
     pub fn apply(&self, state: &mut MountedUiInstance) -> Result<bool, UiCommandError> {
         let mut changed = false;
         for (name, records) in &self.collections {
-            changed |= acacia_ui::replace_presentation_collection(
+            changed |= acacia_ui_mount::replace_presentation_collection(
                 state,
                 UiCollectionId::from_name(name),
                 records.iter().map(|record| record.record.clone()).collect(),
@@ -90,7 +90,7 @@ impl GraphViewUiProjection {
                         .collection_item_handle(view, &record.record.key, local)
                         .ok_or(UiCommandError::UnknownElement)?;
                     for &class in telemetry::CLASSES {
-                        changed |= acacia_ui::set_presentation_class(
+                        changed |= acacia_ui_mount::set_presentation_class(
                             state,
                             handle,
                             class,
@@ -102,13 +102,17 @@ impl GraphViewUiProjection {
                     let handle = state
                         .collection_item_handle(view, &record.record.key, change.local)
                         .ok_or(UiCommandError::UnknownElement)?;
-                    let property = acacia_ui::longhand_id(change.property)
+                    let property = acacia_ui_style::longhand_id(change.property)
                         .ok_or(UiCommandError::PropertyNotWritable)?;
                     changed |= match &change.value {
-                        Some(value) => {
-                            acacia_ui::set_presentation_style(state, handle, property, value, &[])?
-                        }
-                        None => acacia_ui::clear_presentation_style(state, handle, property)?,
+                        Some(value) => acacia_ui_mount::set_presentation_style(
+                            state,
+                            handle,
+                            property,
+                            value,
+                            &[],
+                        )?,
+                        None => acacia_ui_mount::clear_presentation_style(state, handle, property)?,
                     };
                 }
             }
@@ -120,7 +124,7 @@ impl GraphViewUiProjection {
             let handle = state
                 .element_handle(name)
                 .ok_or(UiCommandError::UnknownElement)?;
-            changed |= acacia_ui::set_presentation_text(state, handle, value)?;
+            changed |= acacia_ui_mount::set_presentation_text(state, handle, value)?;
         }
         let panel = state
             .element_handle("variables-panel")
@@ -129,7 +133,7 @@ impl GraphViewUiProjection {
             .collections
             .iter()
             .any(|(name, records)| *name == "variables" && !records.is_empty());
-        changed |= acacia_ui::set_presentation_visible(state, panel, visible)?;
+        changed |= acacia_ui_mount::set_presentation_visible(state, panel, visible)?;
         Ok(changed)
     }
 

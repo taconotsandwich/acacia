@@ -1,0 +1,261 @@
+pub(crate) mod popup_authored {
+use crate::test_support::popup_authored::*;
+
+    use super::*;
+
+    #[test]
+    fn closed_authored_popups_do_not_participate_in_layout_or_paint() {
+        let (world, canvas) = page();
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        for selector in ["#hint-a", "#hint-b", "#menu", "#dialog"] {
+            let node = node_index(&world, canvas, selector);
+            assert!(!state.popups.is_open(node));
+            assert_eq!(
+                state.view().style(node).display,
+                acacia_ui_style::Display::None
+            );
+        }
+    }
+
+    #[test]
+    fn popup_reconciliation_preserves_explicit_visibility() {
+        let (mut world, canvas) = page();
+        let dialog = node_index(&world, canvas, "#dialog");
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            state.set_visible_at(dialog, false);
+            state.set_value_at(dialog, "open", "true");
+        }
+        settle(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        assert!(state.popups.is_open(dialog));
+        assert!(!state.is_visible_at(dialog));
+        assert_eq!(
+            state.view().style(dialog).display,
+            acacia_ui_style::Display::None
+        );
+    }
+
+    #[test]
+    pub(crate) fn moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it() {
+crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it();
+}
+
+    #[test]
+    fn escape_dismisses_a_tooltip_until_its_anchor_is_entered_again() {
+        let (mut world, canvas) = page();
+        let hint = node_index(&world, canvas, "#hint-a");
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.51, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint));
+        key_frame(&mut world, [20.0, 10.0], &["Escape"]);
+        settle(&mut world);
+        assert!(!up(&world, canvas, hint));
+        window_keys(&mut world, PRIMARY_WINDOW_ID, &[]);
+        wait(&mut world, 1.0, [20.0, 10.0]);
+        assert!(!up(&world, canvas, hint));
+        wait(&mut world, 0.0, [180.0, 90.0]);
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.51, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint));
+    }
+
+    /// Nothing but time opens a tooltip, so an on-demand host is asked ahead
+    /// for the frame its delay runs out on.
+    #[test]
+    fn a_waiting_tooltip_asks_for_the_frame_it_opens_on() {
+        let (mut world, _canvas) = page();
+        let demand = acacia_app::FrameDemand::new(
+            acacia_app::FrameUpdateMode::OnDemand,
+            acacia_app::FrameRenderMode::OnDemand,
+        );
+        world.insert_resource(demand.clone());
+
+        wait(&mut world, 0.0, [180.0, 90.0]);
+        assert_eq!(
+            demand.time_until_timed_frame(),
+            None,
+            "a pointer resting on no anchor waits for nothing"
+        );
+
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.1, [20.0, 10.0]);
+        let remaining = demand
+            .time_until_timed_frame()
+            .expect("the frame the tooltip opens on is asked for");
+        assert!(
+            remaining > std::time::Duration::from_millis(300)
+                && remaining <= std::time::Duration::from_millis(500),
+            "the request falls due when the delay runs out, not before: {remaining:?}"
+        );
+    }
+
+    /// The pointer leaves the window, holding nothing, and the frame that
+    /// reports it is routed.
+    fn leave(world: &mut World) {
+        let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&acacia_window::WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: acacia_window::WindowEventKind::PointerLeft {
+                pointer: acacia_window::WindowPointerId::MOUSE,
+                ends_press: false,
+            },
+        });
+        route_frame(world);
+        settle(world);
+    }
+
+    /// Let `seconds` pass with nothing reported, and route the frame they end
+    /// on.
+    fn wait_outside(world: &mut World, seconds: f32) {
+        world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(seconds);
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        route_frame(world);
+        settle(world);
+    }
+
+    /// A pointer that leaves the window leaves every anchor on it: the open
+    /// tooltip closes at once, the way Slint's does when its area loses the
+    /// pointer, and one still waiting never opens.
+    #[test]
+    fn leaving_the_window_closes_its_tooltip_and_drops_a_waiting_one() {
+        let (mut world, canvas) = page();
+        let hint = node_index(&world, canvas, "#hint-a");
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.51, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint));
+
+        leave(&mut world);
+        assert!(!up(&world, canvas, hint), "an open tooltip closes on leave");
+
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        leave(&mut world);
+        wait_outside(&mut world, 1.0);
+        assert!(
+            !up(&world, canvas, hint),
+            "a tooltip still waiting when the pointer left never opens"
+        );
+    }
+
+    #[test]
+    pub(crate) fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
+crate::test_support::popup_authored::context_press_opens_at_the_pointer_without_dismissing_its_own_menu();
+}
+
+    /// A menu with no room on its side is pushed back inside the window over
+    /// what opened it, never flipped to the other side: one opened at the
+    /// bottom right corner lifts over the pointer, and one asked for on the
+    /// right of an anchor at the right edge overlaps that anchor. A dialog
+    /// still flips, and a menu that says it may flip does.
+    #[test]
+    pub(crate) fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
+crate::test_support::popup_authored::a_menu_without_room_is_clamped_into_the_window_rather_than_flipped();
+}
+
+    /// An element that keeps its secondary press for itself raises no menu
+    /// of the element around it, and the rest of that element still does.
+    #[test]
+    pub(crate) fn an_element_keeping_its_secondary_press_raises_no_menu_around_it() {
+crate::test_support::popup_authored::an_element_keeping_its_secondary_press_raises_no_menu_around_it();
+}
+
+    #[test]
+    pub(crate) fn authored_dialog_submission_closes_and_restores_focus() {
+crate::test_support::popup_authored::authored_dialog_submission_closes_and_restores_focus();
+}
+
+    #[test]
+    fn dialog_cancel_button_uses_keyboard_activation_and_restores_focus() {
+        let (mut world, canvas) = page();
+        let opener = node_index(&world, canvas, "#a");
+        let dialog = node_index(&world, canvas, "#dialog");
+        let cancel = node_index(&world, canvas, "#cancel");
+        // A press takes no focus to a button, as in Slint; Tab brings it to
+        // the opener.
+        tab_key(&mut world);
+        assert_eq!(
+            world
+                .resource::<UiDocumentStore>()
+                .get(canvas)
+                .unwrap()
+                .focused_node,
+            Some(opener)
+        );
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .unwrap()
+            .set_value_at(dialog, "open", "true");
+        settle(&mut world);
+        tab_key(&mut world);
+        assert_eq!(
+            world
+                .resource::<UiDocumentStore>()
+                .get(canvas)
+                .unwrap()
+                .focused_node,
+            Some(cancel)
+        );
+        hold_keys(&mut world, &["Space"]);
+        settle(&mut world);
+        assert!(!up(&world, canvas, dialog));
+        assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).contains(&(canvas, dialog)));
+        assert_eq!(
+            world
+                .resource::<UiDocumentStore>()
+                .get(canvas)
+                .unwrap()
+                .focused_node,
+            Some(opener)
+        );
+    }
+
+    #[test]
+    fn closing_owner_hides_a_menu_authored_before_its_owner_in_the_same_frame() {
+        let (mut world, canvas) = page();
+        let menu = node_index(&world, canvas, "#menu");
+        let dialog = node_index(&world, canvas, "#dialog");
+        let accept = node_index(&world, canvas, "#accept");
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            let state = store.get_mut(canvas).unwrap();
+            state.open_popup(
+                dialog,
+                acacia_ui_mount::UiPopupAnchor::Point([60.0, 20.0]),
+                BELOW,
+                UiPopupBehavior::modal(),
+            );
+            state.open_popup(
+                menu,
+                acacia_ui_mount::UiPopupAnchor::Element(accept),
+                BELOW,
+                UiPopupBehavior::menu(),
+            );
+        }
+        settle(&mut world);
+        world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(canvas)
+            .unwrap()
+            .set_value_at(dialog, "open", "false");
+        settle(&mut world);
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        for node in [menu, dialog] {
+            assert!(!state.popups.is_open(node));
+            assert_eq!(state.view().value(node, "open"), Some("false"));
+            assert_eq!(
+                state.view().style(node).display,
+                acacia_ui_style::Display::None
+            );
+        }
+    }
+}

@@ -4,11 +4,11 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
+use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
     UiPresentationSnapshot,
 };
-use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase};
 
 use crate::{
     combo::ComboList,

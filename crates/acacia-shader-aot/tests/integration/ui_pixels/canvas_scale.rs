@@ -1,15 +1,22 @@
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_loader::{AssetEvent, Handle};
-use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
-use acacia_ui::systems::*;
-use acacia_ui::{CompiledUiDocument, UiDocumentStore};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_paint::batch::{
     BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use {acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UiDocumentStore};
+use {
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
+    acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
+    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
+};
 
 use super::{CanvasMode, SIZE, assert_pixel, render_configured, scene};
 

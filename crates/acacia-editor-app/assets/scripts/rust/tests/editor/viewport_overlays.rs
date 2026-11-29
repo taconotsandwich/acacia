@@ -12,9 +12,9 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
-use acacia_ui::{UiElementRect, UiSelectionKey};
 use acacia_ui_paint::{BatchKind, UiDrawList, UiOverlayDrawList};
 use acacia_window::{WindowMenuEntry, WindowMenus};
+use {acacia_ui_api::UiElementRect, acacia_ui_mount::UiSelectionKey};
 
 const STATS: &str = "fixture.stats";
 const STATS_DOCUMENT: &str = "assets/editor/Stats.html";
@@ -142,8 +142,8 @@ fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, Ui
         .collection_item_handle(view, &key, "viewport-overlay-content")
         .unwrap();
     (
-        acacia_ui::presentation_visible(shell, item).unwrap(),
-        acacia_ui::presentation_element_rect(&app.world, shell, content).unwrap(),
+        acacia_ui_mount::presentation_visible(shell, item).unwrap(),
+        acacia_ui_mount::presentation_element_rect(&app.world, shell, content).unwrap(),
     )
 }
 
@@ -166,7 +166,7 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
         .iter()
         .find(|(_, document)| document.element_handle(root).is_some())
         .unwrap_or_else(|| panic!("no canvas presents {root}"));
-    let rect = acacia_ui::presentation_element_rect(
+    let rect = acacia_ui_mount::presentation_element_rect(
         &app.world,
         document,
         document.element_handle(element).unwrap(),
@@ -178,7 +178,7 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
 fn status(app: &App, canvas: acacia_core::Entity) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(canvas).unwrap();
-    acacia_ui::presentation_text(document, document.element_handle("stats-status").unwrap())
+    acacia_ui_mount::presentation_text(document, document.element_handle("stats-status").unwrap())
         .unwrap()
 }
 
@@ -255,7 +255,7 @@ fn overlay_behavior(rust: bool) {
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
         let shell = store.get(entity).unwrap();
-        acacia_ui::presentation_element_rect(
+        acacia_ui_mount::presentation_element_rect(
             &app.world,
             shell,
             shell.element_handle("world-input").unwrap(),

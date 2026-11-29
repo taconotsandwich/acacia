@@ -5,15 +5,15 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
-};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
     UiLengthPercentage, UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
+use acacia_ui_script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
+};
 use acacia_window::WindowInputFrames;
 
 use crate::{
@@ -425,7 +425,7 @@ fn style(
 ) {
     commands.set(
         element,
-        acacia_ui::longhand_id(property).unwrap(),
+        acacia_ui_style::longhand_id(property).unwrap(),
         UiPropertyValue::new(UiPropertyValueData::LengthPercentage(value)),
     );
 }

@@ -41,7 +41,7 @@ fn texture_camera_target(
 fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -105,7 +105,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
         let state = store.get(entity).expect("canvas should be mounted");
         assert_eq!(state.last_layout_size, Some([128.0, 128.0]));
         assert_eq!(
-            crate::canvas_position_from_window(&world, state, [480.0, 100.0]),
+            acacia_ui_mount::canvas_position_from_window(&world, state, [480.0, 100.0]),
             None,
             "a canvas drawn into a render texture is on no window"
         );

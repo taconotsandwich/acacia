@@ -1,8 +1,8 @@
-use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiCommandId, UiCommandResultValueData, UiElementId, UiPropertyId, UiPropertyValue,
     UiPropertyValueData,
 };
+use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Default)]
@@ -199,7 +199,11 @@ mod tests {
         value: UiPropertyValue,
     ) -> usize {
         elements.retain(commands, |_, element, commands| {
-            commands.set(element, acacia_ui::longhand_id("width").unwrap(), value);
+            commands.set(
+                element,
+                acacia_ui_style::longhand_id("width").unwrap(),
+                value,
+            );
             true
         });
         commands.take().0.len()
@@ -243,7 +247,7 @@ mod tests {
         elements
             .resolved
             .insert("row".into(), UiElementId::new(7, 1));
-        let transform = acacia_ui::longhand_id("transform").unwrap();
+        let transform = acacia_ui_style::longhand_id("transform").unwrap();
         for _ in 0..2 {
             let value = commands.style_value(|arena| {
                 let operations = arena.push_slice(&[UiTransformOp::new(UiTransformOpData::Scale(

@@ -5,13 +5,17 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader,
-    RenderMode, UICanvas, UiCollectionId, UiDocumentStore, UiPlugin, UiSelectionKey,
-    presentation_collection, presentation_element_rect, presentation_text,
-};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows,
+};
+use {
+    acacia_ui::UiPlugin,
+    acacia_ui_api::UiCollectionId,
+    acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
+        UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
+    },
 };
 
 const SECONDARY: WindowId = WindowId(27);
@@ -229,7 +233,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     app.update();
     assert!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .is_empty()
     );
@@ -237,36 +241,42 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
 /// one.
-fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
-    let facts = acacia_ui::UiPointerFacts {
-        pointer: acacia_ui::UiPointerId::new(1),
-        pointer_type: acacia_ui::UiPointerType::Mouse,
-        button: acacia_ui::UiPointerButton::Primary,
-        buttons: acacia_ui::UiPointerButtons::EMPTY,
+fn click(app: &mut App, canvas: Entity, element: acacia_ui_api::UiElementId) {
+    let facts = acacia_ui_api::UiPointerFacts {
+        pointer: acacia_ui_api::UiPointerId::new(1),
+        pointer_type: acacia_ui_api::UiPointerType::Mouse,
+        button: acacia_ui_api::UiPointerButton::Primary,
+        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui::UiUnitScalar::ZERO,
+        pressure: acacia_ui_api::UiUnitScalar::ZERO,
         click_count: 1,
     };
-    assert!(app.world.resource_mut::<acacia_ui::UiActionStream>().push(
-        canvas,
-        acacia_ui::UiActionSource {
-            node: 0,
-            element,
-            ..Default::default()
-        },
-        SECONDARY.0,
-        acacia_ui::UiEventId::Click.at(acacia_ui::UiEventPhase::End),
-        acacia_ui::UiActionModifiers::EMPTY,
-        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Pointer(facts)),
-    ));
+    assert!(
+        app.world
+            .resource_mut::<acacia_ui_mount::UiActionStream>()
+            .push(
+                canvas,
+                acacia_ui_mount::UiActionSource {
+                    node: 0,
+                    element,
+                    ..Default::default()
+                },
+                SECONDARY.0,
+                acacia_ui_api::UiEventId::Click.at(acacia_ui_api::UiEventPhase::End),
+                acacia_ui_api::UiActionModifiers::EMPTY,
+                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(
+                    facts
+                )),
+            )
+    );
 }
 
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
-    use acacia_ui::script::{
+    use acacia_ui_script::{
         UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
         apply_presentation_messages,
     };

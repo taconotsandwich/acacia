@@ -1,19 +1,32 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
-use acacia_ui::canvas_state::UiFontAssets;
-use acacia_ui::systems::*;
-use acacia_ui::test_support::{Work, take};
-use acacia_ui::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionFieldId,
-    UiCollectionId, UiCollectionRecord, UiDocumentStore, UiSelectionKey,
-    replace_presentation_collection,
-};
+use acacia_ui_mount::canvas_state::UiFontAssets;
+use acacia_ui_mount::test_support::{Work, take};
 use acacia_ui_paint::{
     UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use {
+    acacia_ui_api::{UiCollectionFieldId, UiCollectionId},
+    acacia_ui_mount::{
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionRecord,
+        UiDocumentStore, UiSelectionKey, replace_presentation_collection,
+    },
+};
+use {
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
+    acacia_ui_mount::systems::animation::ui_animation_system,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
+    acacia_ui_mount::systems::layout::ui_layout_system,
+    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_font_asset_sync_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::transitions::ui_transition_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
+};
 
 use super::{CanvasMode, SIZE, render_configured};
 
@@ -151,7 +164,7 @@ impl Fixture {
             .get_mut(self.entity)
             .unwrap();
         let list = state.element_handle("list").unwrap();
-        acacia_ui::presentation::try_presentation_set_scroll_offset(
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
             state,
             None,
             self.entity,

@@ -14,7 +14,7 @@ player = ["application", "native", "acacia-runtime/scripting-rs", "dep:acacia-sc
 input = ["dep:acacia-input", "acacia-window?/input-injection"]
 rendering = ["dep:acacia-gpu", "dep:acacia-render"]
 window = ["dep:acacia-window"]
-ui = ["input", "window", "dep:acacia-ui"]
+ui = ["input", "window", "dep:acacia-ui-mount", "dep:acacia-ui-api"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", default-features = false }
@@ -28,7 +28,8 @@ image.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
-acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std", "console"] }
 acacia-console = { path = "../acacia-console" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
@@ -45,6 +46,8 @@ wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-ui-input = { path = "../acacia-ui-input" }
+acacia-ui-script = { path = "../acacia-ui-script" }
 pollster.workspace = true
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }

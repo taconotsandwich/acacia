@@ -59,7 +59,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                         .any(|entry| entry.target_window == window && entry.batch_count > 1),
                     "{title} at scale {scale}: first present contained only the background"
                 );
-                let store = app.world.resource::<acacia_ui::UiDocumentStore>();
+                let store = app.world.resource::<acacia_ui_mount::UiDocumentStore>();
                 let document = store.get(canvas).unwrap();
                 let chrome = document.element_handle("dock-redock").unwrap();
                 assert!(document.semantics().get(chrome).is_some());

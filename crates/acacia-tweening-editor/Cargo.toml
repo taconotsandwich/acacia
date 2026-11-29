@@ -23,6 +23,8 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-tween = { path = "../acacia-tween", features = ["ui"] }
 acacia-ui = { path = "../acacia-ui" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 glam.workspace = true
 linkme.workspace = true
 serde_json.workspace = true

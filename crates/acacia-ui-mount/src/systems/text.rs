@@ -1,0 +1,340 @@
+use acacia_core::Asset;
+use acacia_ecs::{IncludeInactive, World};
+use acacia_loader::{AssetServer, CatalogEntry, HandleState};
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
+
+use crate::canvas_state::UiFontAssets;
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
+
+/// Smallest target scale the raster path divides by. Window scale factors are
+/// clamped positive where they are read, so this only keeps a degenerate value
+/// out of the logical-coordinate conversion.
+const MIN_TARGET_SCALE: f32 = 0.0001;
+
+// ---------------------------------------------------------------------------
+// Text shaping
+// ---------------------------------------------------------------------------
+
+pub fn ui_font_asset_sync_system(world: &mut World) {
+    let (loaded_fonts, pending_fonts) = {
+        let resources = world.resources();
+        let Some(server) = resources.borrow::<AssetServer>() else {
+            return;
+        };
+        let Some(mut font_assets) = resources.borrow_mut::<UiFontAssets>() else {
+            return;
+        };
+        let font_assets = &mut *font_assets;
+
+        if !font_assets.catalog_scanned {
+            for asset_id in server.entry_ids_matching(is_font_entry) {
+                font_assets
+                    .handles
+                    .entry(asset_id)
+                    .or_insert_with(|| server.load::<Font>(asset_id));
+            }
+            font_assets.catalog_scanned = true;
+        }
+
+        world.query_each::<&crate::text_renderer::TextRenderer, IncludeInactive, ()>(
+            |(_, renderer)| {
+                if renderer.font != acacia_core::AssetId::NIL {
+                    font_assets
+                        .handles
+                        .entry(renderer.font)
+                        .or_insert_with(|| server.load::<Font>(renderer.font));
+                }
+            },
+        );
+
+        let mut loaded = Vec::new();
+        let mut pending = false;
+        for (id, handle) in font_assets.handles.iter() {
+            if font_assets.registered.contains_key(id) {
+                continue;
+            }
+            match handle.state() {
+                HandleState::NotLoaded | HandleState::Loading => {
+                    pending = true;
+                    continue;
+                }
+                HandleState::Failed | HandleState::Missing => continue,
+                HandleState::Loaded => {}
+            }
+            let Some(asset) = handle.get() else {
+                pending = true;
+                continue;
+            };
+            font_assets.registered.insert(*id, true);
+            loaded.push(asset.bytes.clone());
+        }
+        (loaded, pending)
+    };
+
+    let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+        return;
+    };
+
+    let mut changed = font_system.set_pending_fonts(pending_fonts);
+    for bytes in loaded_fonts {
+        changed |= font_system.register_font_data(bytes);
+    }
+    if !changed {
+        return;
+    }
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    mark_all_text_dirty(store);
+}
+
+fn is_font_entry(entry: &CatalogEntry) -> bool {
+    entry.type_name == Font::TYPE_NAME
+}
+
+/// Invalidate every shaped result after the font database gained faces.
+///
+/// The measure cache is keyed by text and font *style*, not by which faces are
+/// registered, so it has to be dropped too: otherwise the shapes produced
+/// before the font arrived -- empty ones, when no face was available at all --
+/// would be reused for the rest of the process.
+///
+/// Controls whose display text is derived rather than stored as a text child
+/// (an IME preedit, or an empty field's placeholder) are marked alongside the
+/// document's text nodes, so their shape is rebuilt instead of lost.
+fn mark_all_text_dirty(store: &mut UiDocumentStore) {
+    for (_entity, state) in store.iter_mut() {
+        state.shaped_text.clear();
+        state.shaped_text_keys.clear();
+        state.shaped_text_atlas_keys.clear();
+        state.measure_cache.clear();
+        state.inline_layout.formatted.clear();
+        // A derived box holds its own shape rather than an entry in the table
+        // just cleared, so the shape and the key that would have let it be
+        // kept are dropped here instead.
+        for (_slot, derived) in state.generated.iter_mut() {
+            derived.shaped = None;
+            derived.shape_key = None;
+        }
+        mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY | DirtyFlags::LAYOUT_DIRTY);
+    }
+}
+
+/// Apply `flags` to every node whose display text is shaped: the document's own
+/// text nodes plus the controls that derive their display text (a placeholder
+/// or an IME preedit) instead of storing it as a text child.
+fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
+    for i in 0..state.node_count() {
+        let is_text = state.text_at(i as u32).is_some();
+        let derives_text =
+            !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
+        if is_text || derives_text {
+            state.nodes[i].mark(flags);
+        }
+    }
+    // A derived box is drawn when its owner is, and its glyphs need placing in
+    // the atlas again for the same reason a node's do, so the owner carries
+    // the flags and the box gives up the placement it had.
+    let mut owners: Vec<u32> = Vec::new();
+    for (&(owner, _slot), derived) in state.generated.iter_mut() {
+        derived.atlas_key = None;
+        owners.push(owner);
+    }
+    for owner in owners {
+        state.nodes[owner as usize].mark(flags);
+    }
+}
+
+/// Glyph atlas population. Text wrapping/shaping is decided during layout (see
+/// [`ui_layout_system`]); this system only guarantees that every glyph of every
+/// currently-shaped text node has a region in the [`GlyphAtlas`] and up-to-date
+/// UVs. It runs after layout so the shapes it consumes are at final widths.
+pub fn ui_text_shaping_system(world: &mut World) {
+    let frame_context = crate::systems::ui_frame_context(world);
+    let resources = world.resources();
+    let Some(mut font_system) = resources.borrow_mut::<FontSystem>() else {
+        return;
+    };
+    let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (_entity, state) in store.iter_mut() {
+        let target_scale = frame_context.window_scale(state.target_window);
+        if state.atlas_scale != target_scale {
+            // The target window changed display scale, so every glyph needs a
+            // bitmap at the new physical size and a fresh placement. Authored
+            // layout is expressed in logical pixels and survives the change, so
+            // this invalidates atlas placement and paint and nothing else.
+            state.atlas_scale = target_scale;
+            state.shaped_text_atlas_keys.clear();
+            mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY);
+        }
+        let node_count = state.node_count();
+        for i in 0..node_count {
+            let idx = i as u32;
+            // An element carries a shape only when it derived its own display
+            // text (a control's IME preedit or placeholder); those glyphs need
+            // atlas regions exactly like a document text node's do.
+            let derived_shape = state.shaped_text.contains_key(&idx);
+            if (!state.dom().nodes[i].is_text() && !derived_shape)
+                || !state.nodes[i].dirty.intersects(DirtyFlags::PAINT_DIRTY)
+            {
+                continue;
+            }
+            // A stroke is placed from the shape and the style together, so a
+            // shape already placed is placed again when the stroke changed.
+            let stroke_width = state.nodes[i].computed_style.text_stroke_width;
+            let placed = state
+                .shaped_text_keys
+                .get(&idx)
+                .is_some_and(|key| state.shaped_text_atlas_keys.get(&idx) == Some(key));
+            let Some(shaped) = state.shaped_text.get_mut(&idx) else {
+                continue;
+            };
+            if placed && shaped.stroke_width == stroke_width {
+                continue;
+            }
+            shaped.stroke_width = stroke_width;
+            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
+            if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
+                state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
+            }
+        }
+        // A derived box has no node index to be looked up under, so its own
+        // shape key is what says whether its glyphs are already placed.
+        for (_slot, derived) in state.generated.iter_mut() {
+            let stroke_width = derived.computed_style.text_stroke_width;
+            let Some(shaped) = derived.shaped.as_mut() else {
+                continue;
+            };
+            if derived.shape_key.is_none()
+                || (derived.atlas_key == derived.shape_key && shaped.stroke_width == stroke_width)
+            {
+                continue;
+            }
+            shaped.stroke_width = stroke_width;
+            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
+            derived.atlas_key.clone_from(&derived.shape_key);
+        }
+    }
+    refresh_document_glyph_uvs(&mut store, &atlas);
+}
+
+/// Growth can relocate glyphs populated by an earlier node or canvas. Keep
+/// layout and shaping caches, but replace UVs and text geometry before paint.
+pub fn refresh_document_glyph_uvs(store: &mut UiDocumentStore, atlas: &GlyphAtlas) {
+    for (_, state) in store.iter_mut() {
+        if state.atlas_placement_revision == atlas.placement_revision() {
+            continue;
+        }
+        for (&node, shaped) in &mut state.shaped_text {
+            refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+            state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+            state.geometry_cache.remove(node);
+        }
+        for (&(owner, _), derived) in state.generated.iter_mut() {
+            if let Some(shaped) = &mut derived.shaped {
+                refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
+                state.nodes[owner as usize].mark(DirtyFlags::PAINT_DIRTY);
+                state.geometry_cache.remove(owner);
+            }
+        }
+        state.atlas_placement_revision = atlas.placement_revision();
+    }
+}
+
+/// Give every glyph of `shaped` an atlas region rasterized at `target_scale`
+/// and the placement that region implies, and a second region for the stroke
+/// along its outline when `shaped` asks for one.
+///
+/// The atlas holds physical pixels: a glyph on a 2x window is rasterized at
+/// twice its logical font size, so its bearings and bounds come back in
+/// physical pixels and are divided by the scale again here. Shaped advances,
+/// pen positions, and line heights are logical throughout and are never
+/// touched. Placement is written, not accumulated, so re-running this after a
+/// scale change replaces the previous scale's placement.
+pub(super) fn populate_glyph_uvs(
+    shaped: &mut ShapedText,
+    font_system: &mut FontSystem,
+    atlas: &mut GlyphAtlas,
+    target_scale: f32,
+) {
+    populate_glyph_atlas(shaped, font_system, atlas, target_scale);
+    refresh_glyph_uvs(shaped, atlas, target_scale);
+}
+
+pub fn populate_glyph_atlas(
+    shaped: &ShapedText,
+    font_system: &mut FontSystem,
+    atlas: &mut GlyphAtlas,
+    target_scale: f32,
+) {
+    let stroke = shaped.stroke_width * target_scale;
+    for line in &shaped.lines {
+        for glyph in &line.glyphs {
+            let (key, cache_key) = glyph.raster_keys(target_scale);
+            if atlas.get_or_insert(font_system, key, cache_key).is_err() {
+                continue;
+            }
+            if stroke > 0.0 {
+                // A refused stroke paints nothing, like a refused fill.
+                let _ = atlas.get_or_insert(font_system, key.stroked(stroke), cache_key);
+            }
+        }
+    }
+}
+
+pub fn refresh_glyph_uvs(shaped: &mut ShapedText, atlas: &GlyphAtlas, target_scale: f32) {
+    let atlas_width = atlas.width().max(1) as f32;
+    let atlas_height = atlas.height().max(1) as f32;
+    let logical_per_physical = 1.0 / target_scale.max(MIN_TARGET_SCALE);
+    let quad = |region: Option<&AtlasRegion>| {
+        // A glyph with no bitmap -- a space, or one the atlas refused -- paints
+        // nothing rather than an empty quad.
+        let Some(region) = region.filter(|region| region.width > 0 && region.height > 0) else {
+            return GlyphQuad::default();
+        };
+        GlyphQuad {
+            offset: [
+                region.left as f32 * logical_per_physical,
+                -(region.top as f32) * logical_per_physical,
+            ],
+            size: [
+                region.width as f32 * logical_per_physical,
+                region.height as f32 * logical_per_physical,
+            ],
+            uv_min: [
+                region.x as f32 / atlas_width,
+                region.y as f32 / atlas_height,
+            ],
+            uv_max: [
+                (region.x as f32 + region.width as f32) / atlas_width,
+                (region.y as f32 + region.height as f32) / atlas_height,
+            ],
+        }
+    };
+    let stroke = shaped.stroke_width * target_scale;
+    for line in &mut shaped.lines {
+        for glyph in &mut line.glyphs {
+            let (key, _) = glyph.raster_keys(target_scale);
+            let fill = quad(atlas.lookup(&key));
+            glyph.raster_offset = fill.offset;
+            [glyph.width, glyph.height] = fill.size;
+            if !fill.is_empty() {
+                glyph.uv_min = fill.uv_min;
+                glyph.uv_max = fill.uv_max;
+            }
+            glyph.stroke = if stroke > 0.0 {
+                quad(atlas.lookup(&key.stroked(stroke)))
+            } else {
+                GlyphQuad::default()
+            };
+        }
+    }
+}

@@ -23,7 +23,7 @@ pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, V
 }
 
 /// The words a tooltip shows.
-fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
     if view
         .classes(node)
         .iter()
@@ -38,7 +38,7 @@ fn words(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The text of `node` and everything inside it.
-fn text(view: acacia_ui::MountedDom<'_>, node: u32) -> String {
+fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
     let own = view.text(node).unwrap_or_default().to_owned();
     view.children(node)
         .iter()
@@ -69,7 +69,7 @@ fn item(
     document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             local,
         )
         .unwrap()

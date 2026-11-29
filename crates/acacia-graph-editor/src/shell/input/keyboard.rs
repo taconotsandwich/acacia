@@ -1,7 +1,7 @@
 use crate::session::GraphEditing;
 use acacia_editor::session::EditorCommandStatus;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::UiPresentationSnapshot;
+use acacia_ui_script::UiPresentationSnapshot;
 use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;

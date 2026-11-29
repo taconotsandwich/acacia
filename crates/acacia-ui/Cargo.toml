@@ -25,38 +25,40 @@ dimension-3d = [
     "acacia-ui-paint/dimension-3d",
 ]
 server = []
-test-support = ["acacia-ui-style/test-support"]
+test-support = ["acacia-ui-style/test-support", "acacia-ui-mount/test-support"]
 
 [dependencies]
+acacia-ui-input = { path = "../acacia-ui-input" }
+acacia-ui-draw = { path = "../acacia-ui-draw" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
+acacia-ui-script = { path = "../acacia-ui-script" }
 cssparser.workspace = true
-serde = { workspace = true }
-postcard = { workspace = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
-acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-image = { path = "../acacia-image", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
-acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
-glam = { workspace = true }
 taffy = { workspace = true }
-tracing = { workspace = true }
 uuid = { workspace = true }
-svgtypes = "0.16"
-lyon_tessellation = "1.0"
 
 [dev-dependencies]
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-image = { path = "../acacia-image", default-features = false }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+tracing = { workspace = true }
+acacia-ui-input = { path = "../acacia-ui-input", features = ["test-support"] }
+acacia-ui-draw = { path = "../acacia-ui-draw", features = ["test-support"] }
+acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
+acacia-ui-script = { path = "../acacia-ui-script", features = ["test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }

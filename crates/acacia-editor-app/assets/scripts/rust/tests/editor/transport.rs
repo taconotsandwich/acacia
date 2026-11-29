@@ -20,8 +20,8 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
         .iter()
         .any(|class| class == "active");
     (
-        acacia_ui::presentation_visible(document, handle).unwrap(),
-        acacia_ui::presentation_enabled(document, handle).unwrap(),
+        acacia_ui_mount::presentation_visible(document, handle).unwrap(),
+        acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
         active,
     )
 }
@@ -90,7 +90,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui::presentation_element_rect(
+            acacia_ui_mount::presentation_element_rect(
                 &app.world,
                 document,
                 document.element_handle(id).unwrap(),
@@ -258,7 +258,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
     let debugger = activity::rows(&app, entity, "debugger");
     assert_eq!(debugger.len(), 3, "the Debugger lists the play error");
     let store = app.world.resource::<UiDocumentStore>();
-    let toasts = acacia_ui::presentation_collection(
+    let toasts = acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
         acacia_ui_api::UiCollectionId::from_name("notifications"),
     )

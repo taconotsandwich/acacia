@@ -9,13 +9,13 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
-};
 use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
     UiPropertyValue, UiPropertyValueData,
+};
+use acacia_ui_script::{
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiPresentationSnapshot,
 };
 
 use crate::{
@@ -215,7 +215,7 @@ impl Picker {
         for (name, value) in [("width", size[0]), ("height", size[1])] {
             commands.set(
                 popup,
-                acacia_ui::longhand_id(name).unwrap(),
+                acacia_ui_style::longhand_id(name).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
                     UiLengthPercentage::px(value),
                 )),

@@ -96,7 +96,10 @@ impl TearoffWorkload {
                     .resource_mut::<WindowCommands>()
                     .queue
                     .clear();
-                let store = self.app.world.resource::<acacia_ui::UiDocumentStore>();
+                let store = self
+                    .app
+                    .world
+                    .resource::<acacia_ui_mount::UiDocumentStore>();
                 let document = store.get(canvas);
                 let chrome = document.is_some_and(|document| {
                     document

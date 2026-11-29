@@ -2,7 +2,7 @@ use super::*;
 
 fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) {
     let toggle = source(app, canvas, id);
-    let stream = app.world.resource_mut::<acacia_ui::UiActionStream>();
+    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     assert!(stream.push(
         canvas,

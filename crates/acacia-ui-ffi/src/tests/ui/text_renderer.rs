@@ -55,7 +55,7 @@ fn text_arguments_name_the_parameter() {
 #[test]
 fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() {
     let mut world = setup();
-    world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
+    world.register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");
     let entity = FfiEntity::from(world.spawn());
     acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
         let mut config = data();
@@ -146,7 +146,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
     use acacia_scripting_ffi::ffi::component_probe::acacia_component_exists;
     let mut world = setup();
     crate::register();
-    world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
+    world.register_component::<acacia_ui_mount::TextRenderer>("TextRenderer");
     let entity = FfiEntity::from(world.spawn());
     acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |scope| {
         acacia_scripting_core::ffi::world_ptr::with_world(|world| {
@@ -161,7 +161,9 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             assert_eq!(acacia_component_exists(entity, 65), StatusCode::Ok);
             assert!(
                 world
-                    .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
+                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(
+                        entity
+                    ))
                     .is_none()
             );
             let text = "Score 42";
@@ -210,12 +212,14 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         scope.with_mut(|world| {
             assert!(
                 world
-                    .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
+                    .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(
+                        entity
+                    ))
                     .is_none()
             );
             flush_core_commands(world);
             let result = world
-                .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
+                .get_component::<acacia_ui_mount::TextRenderer>(acacia_core::Entity::from(entity))
                 .unwrap();
             assert_eq!(result.text, "new");
             assert_eq!(result.color, [1.0; 4]);

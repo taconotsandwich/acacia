@@ -51,14 +51,14 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             document
                 .collection_item_handle(
                     tree,
-                    &acacia_ui::UiSelectionKey::Text(format!("unidentified:{index}")),
+                    &acacia_ui_mount::UiSelectionKey::Text(format!("unidentified:{index}")),
                     "structure-row"
                 )
                 .is_some()
         );
     }
     let view = document.element_handle("inspector-fields").unwrap();
-    let records = acacia_ui::presentation_collection(
+    let records = acacia_ui_mount::presentation_collection(
         document,
         acacia_ui_api::UiCollectionId::from_name("inspector-fields"),
     )
@@ -76,7 +76,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let button = document
         .collection_item_handle(
             view,
-            &acacia_ui::UiSelectionKey::Text(row.key.clone()),
+            &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
             "field-ui-prepare",
         )
         .unwrap_or_else(|| {
@@ -84,16 +84,17 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
                 "the imported HTML must offer authoring preparation; present={}, row={}, rect={:?}",
                 records
                     .iter()
-                    .any(|record| record.key == acacia_ui::UiSelectionKey::Text(row.key.clone())),
+                    .any(|record| record.key
+                        == acacia_ui_mount::UiSelectionKey::Text(row.key.clone())),
                 panel
                     .rows
                     .iter()
                     .position(|candidate| candidate.key == row.key)
                     .unwrap(),
-                acacia_ui::presentation_element_rect(&app.world, document, view)
+                acacia_ui_mount::presentation_element_rect(&app.world, document, view)
             )
         });
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, button).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap();
     let point = [
         rect.x + rect.width.get() / 2.0,
         rect.y + rect.height.get() / 2.0,
@@ -124,7 +125,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             document
                 .collection_item_handle(
                     tree,
-                    &acacia_ui::UiSelectionKey::Text(row.id.clone()),
+                    &acacia_ui_mount::UiSelectionKey::Text(row.id.clone()),
                     "structure-row"
                 )
                 .is_some(),
@@ -160,7 +161,7 @@ fn elements_without_ids_fold_one_at_a_time() {
         super::activity::rows(app, entity, "structure-rows")
             .into_iter()
             .filter_map(|row| match row.key {
-                acacia_ui::UiSelectionKey::Text(key) => Some(key),
+                acacia_ui_mount::UiSelectionKey::Text(key) => Some(key),
                 _ => None,
             })
             .collect()
@@ -172,7 +173,7 @@ fn elements_without_ids_fold_one_at_a_time() {
         document
             .collection_item_handle(
                 document.element_handle("asset-structure").unwrap(),
-                &acacia_ui::UiSelectionKey::Text("unidentified:1".into()),
+                &acacia_ui_mount::UiSelectionKey::Text("unidentified:1".into()),
                 "structure-disclosure",
             )
             .unwrap()

@@ -43,8 +43,12 @@ fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_
 fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementRect {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
-        .unwrap()
+    acacia_ui_mount::presentation_element_rect(
+        &app.world,
+        document,
+        document.element_handle(id).unwrap(),
+    )
+    .unwrap()
 }
 
 /// Where `id` sits in `outer`, and its size.
@@ -68,8 +72,8 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
         .iter()
         .any(|class| class == "active");
     (
-        acacia_ui::presentation_visible(document, handle).unwrap(),
-        acacia_ui::presentation_enabled(document, handle).unwrap(),
+        acacia_ui_mount::presentation_visible(document, handle).unwrap(),
+        acacia_ui_mount::presentation_enabled(document, handle).unwrap(),
         active,
     )
 }
@@ -77,7 +81,7 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
+    acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
 
 fn press(app: &mut App, entity: acacia_core::Entity, id: &str) {
@@ -131,7 +135,7 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
         document
             .collection_item_handle(
                 document.element_handle("game-profile-options").unwrap(),
-                &acacia_ui::UiSelectionKey::Text(index.into()),
+                &acacia_ui_mount::UiSelectionKey::Text(index.into()),
                 "game-profile-option",
             )
             .unwrap()
@@ -268,7 +272,7 @@ fn view_chips_follow_the_host_view_even_when_it_refuses_one() {
     assert!(state(&app, entity, "viewport-view-2d").2);
     assert!(!state(&app, entity, "viewport-view-3d").2);
     let store = app.world.resource::<UiDocumentStore>();
-    let toasts = acacia_ui::presentation_collection(
+    let toasts = acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
         acacia_ui_api::UiCollectionId::from_name("notifications"),
     )

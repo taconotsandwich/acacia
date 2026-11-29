@@ -11,10 +11,10 @@ pub(super) fn draw_canvas_guides(
     let selected = context.info.selected;
     context
         .world
-        .for_each_instance::<acacia_ui::UICanvas>(Active, |entity, canvas| {
+        .for_each_instance::<acacia_ui_mount::UICanvas>(Active, |entity, canvas| {
             let selected_canvas = Some(entity) == selected;
             match canvas.mode {
-                acacia_ui::RenderMode::WorldSpace => {
+                acacia_ui_mount::RenderMode::WorldSpace => {
                     let color = if selected_canvas {
                         EDITOR_GUIDE_CANVAS_SELECTED
                     } else {
@@ -49,8 +49,8 @@ pub(super) fn draw_canvas_guides(
                         );
                     }
                 }
-                acacia_ui::RenderMode::ScreenSpaceOverlay
-                | acacia_ui::RenderMode::ScreenSpaceCamera => {
+                acacia_ui_mount::RenderMode::ScreenSpaceOverlay
+                | acacia_ui_mount::RenderMode::ScreenSpaceCamera => {
                     let color = if selected_canvas {
                         EDITOR_GUIDE_CANVAS_SELECTED
                     } else {
@@ -66,17 +66,17 @@ pub(super) fn draw_canvas_guides(
 
 pub(super) fn screen_canvas_authoring_rect(
     context: &WorldViewContext<'_>,
-    canvas: &acacia_ui::UICanvas,
+    canvas: &acacia_ui_mount::UICanvas,
 ) -> Option<[u32; 4]> {
     match canvas.mode {
-        acacia_ui::RenderMode::ScreenSpaceOverlay => context
+        acacia_ui_mount::RenderMode::ScreenSpaceOverlay => context
             .projection
             .screen_camera_preview_rect()
             .map(|(_, rect)| rect)
             .or_else(|| context.projection.viewport_frame_rect()),
-        acacia_ui::RenderMode::ScreenSpaceCamera => canvas
+        acacia_ui_mount::RenderMode::ScreenSpaceCamera => canvas
             .target_camera
             .and_then(|camera| context.projection.screen_camera_rect(camera)),
-        acacia_ui::RenderMode::WorldSpace => None,
+        acacia_ui_mount::RenderMode::WorldSpace => None,
     }
 }

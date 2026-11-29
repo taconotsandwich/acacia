@@ -52,10 +52,10 @@ pub(super) fn row_text(
     let rows = super::activity::rows(app, entity, group);
     let row = rows
         .iter()
-        .find(|row| row.key == acacia_ui::UiSelectionKey::Text(key.into()))
+        .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
         .unwrap_or_else(|| panic!("{group} has no row {key}"));
     match row.field(UiCollectionFieldId::from_name(field)) {
-        Some(acacia_ui::UiBindingValue::Text(text)) => text.clone(),
+        Some(acacia_ui_mount::UiBindingValue::Text(text)) => text.clone(),
         other => panic!("{group} row {key} field {field}: {other:?}"),
     }
 }
@@ -210,7 +210,7 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let title = document.element_handle("menu-managed-open").unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, title).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, title).unwrap();
         assert!(rect.width.get() > 0.0, "the Managed title shows");
     }
     menus::open(&mut app, entity, "menu-managed");

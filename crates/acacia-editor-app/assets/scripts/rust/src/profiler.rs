@@ -1,4 +1,4 @@
-use acacia_ui::script::{UiCollectionRow, UiCollectionRows};
+use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
 use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_core::Resource;
@@ -6,11 +6,11 @@ use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate,
     session_thread::SessionHandle,
 };
-use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
     UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
 };
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
     collection_elements::{CollectionElements, SetStyle},
@@ -259,7 +259,7 @@ impl Profiler {
             };
             commands.set(
                 element,
-                acacia_ui::longhand_id(property).unwrap(),
+                acacia_ui_style::longhand_id(property).unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::LengthPercentage(*value)),
             );
             true

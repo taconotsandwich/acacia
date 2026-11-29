@@ -4,7 +4,7 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::session_thread::{SessionHandle, WantedThumbnails};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
-use acacia_ui::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink,
     UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,

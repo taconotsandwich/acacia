@@ -4,7 +4,7 @@
 
 #[test]
 fn ui_layout_recomputes_when_screen_space_viewport_changes() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -73,7 +73,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
 
 #[test]
 fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -122,7 +122,7 @@ fn layout_size_for_screen_match_mode(
     screen_match_mode: CanvasScreenMatchMode,
     viewport_size: [u32; 2],
 ) -> [f32; 2] {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -188,7 +188,7 @@ fn scale_with_screen_size_shrink_keeps_layout_area_within_reference() {
 
 #[test]
 fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -241,7 +241,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
 
 #[test]
 fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -303,7 +303,7 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
 
 #[test]
 fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();
@@ -359,7 +359,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
 
 #[test]
 fn screen_space_camera_authoring_preview_layout_uses_target_size() {
-    let document = crate::tests::document(
+    let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
     );
     let mut world = acacia_ecs::World::new();

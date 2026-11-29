@@ -4,7 +4,7 @@
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
-use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
 use crate::{EditorShell, menus::MenuFrame};

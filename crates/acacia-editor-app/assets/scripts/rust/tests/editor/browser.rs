@@ -17,7 +17,7 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("hierarchy-filter").unwrap();
-        acacia_ui::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &source, "no matching nodes");
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
@@ -27,7 +27,7 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     let row = document
         .collection_item_handle(
             document.element_handle("hierarchy").unwrap(),
-            &acacia_ui::UiSelectionKey::Text(selected),
+            &acacia_ui_mount::UiSelectionKey::Text(selected),
             "hierarchy-row",
         )
         .unwrap();
@@ -72,11 +72,11 @@ fn populated_hierarchy_mounts_records_and_selects_nodes_through_pointer_input() 
         let row = document
             .collection_item_handle(
                 view,
-                &acacia_ui::UiSelectionKey::Text(first.clone()),
+                &acacia_ui_mount::UiSelectionKey::Text(first.clone()),
                 "hierarchy-row",
             )
             .expect("created nodes must be present in the authored hierarchy");
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, row).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row).unwrap();
         [
             rect.x + rect.width.get() / 2.0,
             rect.y + rect.height.get() / 2.0,

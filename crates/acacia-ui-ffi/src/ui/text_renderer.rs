@@ -7,19 +7,19 @@ use acacia_scripting_core::types::FfiColor;
 
 const OVERLAY: &str = "acacia.ui.TextRenderer";
 
-fn read_state(entity: Entity) -> Result<Option<acacia_ui::TextRenderer>, StatusCode> {
+fn read_state(entity: Entity) -> Result<Option<acacia_ui_mount::TextRenderer>, StatusCode> {
     with_world(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
         if is_deferred()
             && let Some(pending) =
-                overlay_get_value::<Option<acacia_ui::TextRenderer>>(entity, OVERLAY)
+                overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
         {
             return Ok(pending);
         }
         Ok(world
-            .get_component::<acacia_ui::TextRenderer>(entity)
+            .get_component::<acacia_ui_mount::TextRenderer>(entity)
             .map(|renderer| renderer.clone()))
     })
     .unwrap_or(Err(StatusCode::InternalError))
@@ -27,23 +27,24 @@ fn read_state(entity: Entity) -> Result<Option<acacia_ui::TextRenderer>, StatusC
 
 pub(crate) fn text_renderer_exists(world: &acacia_ecs::World, entity: Entity) -> bool {
     if is_deferred()
-        && let Some(pending) = overlay_get_value::<Option<acacia_ui::TextRenderer>>(entity, OVERLAY)
+        && let Some(pending) =
+            overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
     {
         return pending.is_some();
     }
     world
-        .get_component::<acacia_ui::TextRenderer>(entity)
+        .get_component::<acacia_ui_mount::TextRenderer>(entity)
         .is_some()
 }
 
-fn read_renderer(entity: Entity) -> Result<acacia_ui::TextRenderer, StatusCode> {
+fn read_renderer(entity: Entity) -> Result<acacia_ui_mount::TextRenderer, StatusCode> {
     read_state(entity)?.ok_or_else(|| {
         set_last_error("entity has no TextRenderer");
         StatusCode::ComponentNotFound
     })
 }
 
-fn write_renderer(entity: Entity, renderer: Option<acacia_ui::TextRenderer>) -> StatusCode {
+fn write_renderer(entity: Entity, renderer: Option<acacia_ui_mount::TextRenderer>) -> StatusCode {
     if is_deferred() {
         overlay_record_value(entity, OVERLAY, renderer.clone());
     }
@@ -54,7 +55,7 @@ fn write_renderer(entity: Entity, renderer: Option<acacia_ui::TextRenderer>) -> 
         if let Some(renderer) = renderer {
             world.add_component(entity, renderer);
         } else {
-            world.remove_component::<acacia_ui::TextRenderer>(entity);
+            world.remove_component::<acacia_ui_mount::TextRenderer>(entity);
         }
     };
     if is_deferred() {
@@ -80,12 +81,12 @@ pub struct FfiTextRenderer {
 }
 
 impl FfiTextRenderer {
-    fn renderer(self, text: String) -> Result<acacia_ui::TextRenderer, StatusCode> {
+    fn renderer(self, text: String) -> Result<acacia_ui_mount::TextRenderer, StatusCode> {
         if self.visible > 1 {
             set_last_error("Visible must be zero or one");
             return Err(StatusCode::InvalidArgument);
         }
-        let renderer = acacia_ui::TextRenderer {
+        let renderer = acacia_ui_mount::TextRenderer {
             text,
             font: AssetId::from_uuid(uuid::Uuid::from_bytes(self.font_id)),
             font_size: self.font_size,
@@ -153,7 +154,7 @@ pub extern "C" fn acacia_ui_text_renderer_set(
     };
     write_renderer(
         entity,
-        Some(acacia_ui::TextRenderer {
+        Some(acacia_ui_mount::TextRenderer {
             text: original.text,
             ..replacement
         }),

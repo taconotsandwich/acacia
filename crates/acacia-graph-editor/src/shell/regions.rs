@@ -4,8 +4,8 @@
 use crate::graph_surface::GraphPanel;
 use crate::session::GraphEditing;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui::script::{UiActionEvent, UiCollectionRow};
 use acacia_ui_api::UiActionPayloadData;
+use acacia_ui_script::{UiActionEvent, UiCollectionRow};
 
 use super::Graph;
 

@@ -7,7 +7,7 @@ use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextE
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let rect =
-        acacia_ui::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
             .unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
@@ -66,7 +66,7 @@ fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
     );
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(store.get(entity).unwrap(), field).unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
         value
     );
 }
@@ -253,7 +253,8 @@ fn graph_property_drafts_commit_on_enter_or_blur_and_reject_invalid_values() {
     assert_eq!(std::fs::read(&source).unwrap(), after);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity))
+            .unwrap(),
         "0.75"
     );
     drop(store);
@@ -296,7 +297,8 @@ fn graph_property_cancel_and_stale_revision_do_not_author_drafts() {
     assert_eq!(std::fs::read(&source).unwrap(), external);
     let store = app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui::presentation_text(store.get(entity).unwrap(), property(&app, entity)).unwrap(),
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), property(&app, entity))
+            .unwrap(),
         "0.2"
     );
     drop(store);
@@ -320,7 +322,7 @@ fn graph_vector_channel_shows_the_document_value_once_a_stale_draft_is_dropped()
     );
     let text = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
-        acacia_ui::presentation_text(store.get(entity).unwrap(), channel).unwrap()
+        acacia_ui_mount::presentation_text(store.get(entity).unwrap(), channel).unwrap()
     };
     let shown = text(&app);
     let bounds = rect(&app, entity, channel);

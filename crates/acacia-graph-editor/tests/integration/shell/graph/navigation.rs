@@ -6,7 +6,7 @@ use acacia_window::WindowInputFrames;
 fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let rect = acacia_ui::presentation_element_rect(
+    let rect = acacia_ui_mount::presentation_element_rect(
         &app.world,
         document,
         document.element_handle("graph-canvas").unwrap(),
@@ -87,7 +87,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
     let position = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(&app.world, document, node).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, node).unwrap();
         [rect.x + 40.0, rect.y + 12.0]
     };
     click_at(&mut app, position);
@@ -100,7 +100,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .unwrap();
     assert!(
         app.world
-            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
             .documents()
             .iter()
             .any(|doc| doc.focused.get() == Some(canvas_id))

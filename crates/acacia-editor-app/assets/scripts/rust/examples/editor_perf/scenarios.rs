@@ -12,7 +12,7 @@ use acacia_editor_host::viewport_input::DragMode;
 use acacia_profiler::{
     FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
 };
-use acacia_ui::UiElementId;
+use acacia_ui_api::UiElementId;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
     WindowWheel, WindowWheelPhase, WindowWheelUnit,
@@ -98,7 +98,7 @@ fn run(
     acacia_ecs::enable_profiling(false);
     let script = Script::prepare(rig, scenario, frames);
     // What setting up did is not the scenario's.
-    let _ = acacia_ui::test_support::take_counters();
+    let _ = acacia_ui_mount::test_support::take_counters();
     let profiling = timing.then(|| {
         let _ = acacia_ecs::take_frame_timings();
         acacia_ecs::enable_profiling(true);
@@ -122,7 +122,7 @@ fn run(
             }
         };
         measured.frames.push(frame);
-        for (name, count) in acacia_ui::test_support::take_counters() {
+        for (name, count) in acacia_ui_mount::test_support::take_counters() {
             *measured.counters.entry(name.to_owned()).or_default() += count;
         }
         rig.thread.handle().with_session(|_| ());
@@ -395,9 +395,9 @@ fn show(rig: &mut Rig, panel: &str) {
         .element(&format!("{panel}-panel"))
         .unwrap_or_else(|| panic!("the shell has a `{panel}` panel"));
     let shown = {
-        let store = rig.app.world.resource::<acacia_ui::UiDocumentStore>();
+        let store = rig.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
         let document = store.get(rig.canvas).expect("the shell is mounted");
-        acacia_ui::presentation_element_rect(&rig.app.world, document, element)
+        acacia_ui_mount::presentation_element_rect(&rig.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     };
     assert!(shown, "the dock shows `{panel}`");
@@ -407,12 +407,12 @@ fn show(rig: &mut Rig, panel: &str) {
 /// first channel's field.
 fn position_field(rig: &Rig) -> Option<(String, UiElementId)> {
     let row = inspector_row_by_field(rig, "position")?;
-    let store = rig.app.world.resource::<acacia_ui::UiDocumentStore>();
+    let store = rig.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
     let document = store.get(rig.canvas)?;
     let view = document.element_handle("inspector-fields")?;
     let field = document.collection_item_handle(
         view,
-        &acacia_ui::UiSelectionKey::Text(row.key.clone()),
+        &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
         "field-channel-0",
     )?;
     Some((row.key, field))

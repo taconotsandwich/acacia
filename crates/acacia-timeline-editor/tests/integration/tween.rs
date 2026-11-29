@@ -141,11 +141,11 @@ fn collection_point(
     let element = document
         .collection_item_handle(
             collection,
-            &acacia_ui::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
             child,
         )
         .unwrap();
-    let rect = acacia_ui::presentation_element_rect(&app.world, document, element).unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [
         rect.x + rect.width.get() / 2.,
         rect.y + rect.height.get() / 2.,
@@ -201,7 +201,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let source = {
         let store = app.world.resource::<UiDocumentStore>();
         let doc = store.get(entity).unwrap();
-        acacia_ui::UiActionSource::new(
+        acacia_ui_mount::UiActionSource::new(
             doc,
             doc.resolve(doc.element_handle("timeline-tween-offset").unwrap())
                 .unwrap(),
@@ -225,7 +225,7 @@ fn nested_tween_insert_move_remove_use_parent_local_time() {
     let scale = {
         let store = app.world.resource::<UiDocumentStore>();
         let doc = store.get(entity).unwrap();
-        let rect = acacia_ui::presentation_element_rect(
+        let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
             doc,
             doc.element_handle("timeline-ruler").unwrap(),
