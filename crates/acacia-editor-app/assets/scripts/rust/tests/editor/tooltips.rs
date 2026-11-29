@@ -216,6 +216,7 @@ fn splitters_offer_to_resize_on_their_own_side() {
 /// control says what pressing it does to the field.
 #[test]
 fn inspector_chevrons_and_fields_say_what_they_do() {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

@@ -101,6 +101,7 @@ fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting
 
 #[test]
 fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() {
+    crate::initialize_editor_registry();
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());

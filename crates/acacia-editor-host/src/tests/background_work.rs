@@ -12,6 +12,7 @@ mod requested_imports;
 /// A session whose recents live in `temp`, so a recents file on the machine
 /// running the tests cannot reach it.
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::new().with_launcher(LauncherService::with_recents_path(
         temp.path().join("recent-projects.toml"),
     ))
@@ -130,6 +131,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
 
 #[test]
 fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (_sender, receiver) = LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
@@ -184,6 +186,7 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
 /// A session on a project in `temp` that enables the platform build and
 /// only the web target.
 fn web_project_session(temp: &tempfile::TempDir) -> EditorSession {
+    crate::initialize_editor_registry();
     let root = temp.path().join("project");
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(

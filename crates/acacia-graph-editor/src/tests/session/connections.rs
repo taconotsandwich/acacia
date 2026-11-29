@@ -20,6 +20,7 @@ struct GraphEdgeFixture {
 ///   B.out  --e_bc--> C.in1
 ///   A.out2 --e_ac--> C.in2   (never touches B)
 fn graph_edges_fixture() -> GraphEdgeFixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();

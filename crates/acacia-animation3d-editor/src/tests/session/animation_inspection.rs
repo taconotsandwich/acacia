@@ -43,6 +43,7 @@ struct AnimatedProject {
 
 impl AnimatedProject {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("project");
         let (mut session, _) = EditorSession::create_project(&root, None).unwrap();
@@ -402,6 +403,7 @@ fn a_graph_preview_is_read_before_a_sprite_clips_and_closing_it_goes_back() {
 
 #[test]
 fn a_project_switch_ends_a_preview() {
+    crate::initialize_editor_registry();
     let mut project = AnimatedProject::new();
     let (source, _) = project.running();
     let other = project.temp.path().join("other");
@@ -495,6 +497,7 @@ fn an_edit_of_the_open_graph_ends_its_preview() {
 
 #[test]
 fn a_preview_with_no_project_says_so() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     let refused = session.open_animator_preview(AssetId::new());
     assert_eq!(

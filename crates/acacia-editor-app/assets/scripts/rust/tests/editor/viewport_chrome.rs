@@ -23,6 +23,7 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
 /// A project with one world, `packages` and a 640 x 360 player window, its
 /// World View in front.
 fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), packages);
     let player = temp.path().join("settings/player");

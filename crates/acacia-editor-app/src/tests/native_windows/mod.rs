@@ -124,6 +124,7 @@ fn without_the_main_window_origin_the_platform_places_a_floating_panel() {
 /// leaves the session thread alone, including a size-only change.
 #[test]
 fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let recents = temp.path().join("recent-projects.toml");
     let thread = SessionThread::spawn_services(move || {
@@ -196,6 +197,7 @@ fn settle_dock(world: &mut World, handle: &acacia_editor_host::session_thread::S
 /// dock syncs after it ran, and the frame drawn meanwhile does not wait for it.
 #[test]
 fn a_frame_does_not_wait_for_the_dock_while_a_submitted_command_runs() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let recents = temp.path().join("recent-projects.toml");
     let thread = SessionThread::spawn(move || {

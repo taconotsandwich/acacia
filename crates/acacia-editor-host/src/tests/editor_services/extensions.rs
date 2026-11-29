@@ -25,6 +25,7 @@ fn loaded(id: &str, provider: ExtensionProvider) -> LoadedEditorDeclarations {
 
 #[test]
 fn rust_metadata_never_reaches_the_managed_command_executor() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::new(),
     );
@@ -54,6 +55,7 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
 
 #[test]
 fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::new(),
     );
@@ -89,6 +91,7 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
 
 #[test]
 fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_extension() {
+    crate::initialize_editor_registry();
     use crate::managed_editor::EditorWindowDeclaration;
     use acacia_editor::state::AssetEntry;
     use acacia_script_manifest::editor::EditorWindowOpens;
@@ -139,6 +142,7 @@ fn an_asset_opens_in_the_lowest_ordered_window_declaring_its_data_type_and_exten
 
 #[test]
 fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
+    crate::initialize_editor_registry();
     use crate::managed_editor::EditorWindowDeclaration;
     let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::new(),
@@ -195,6 +199,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
 
 #[test]
 fn reloading_the_extension_code_closes_a_scope_left_open() {
+    crate::initialize_editor_registry();
     use acacia_editor_protocol::{EditorHostRequest, routes::api};
     let services = crate::editor_services::fixture::services_for_session(
         acacia_editor::session::EditorSession::new(),
@@ -242,6 +247,7 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
 
 #[test]
 fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
+    crate::initialize_editor_registry();
     use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
     use crate::managed_editor::tests::declaration_differential::{
         MANAGED_TEST_LOCK, managed_editor_dir,

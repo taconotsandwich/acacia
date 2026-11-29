@@ -17,6 +17,7 @@ fn render() -> RenderCoordinator {
 #[test]
 fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither()
  {
+    crate::initialize_editor_registry();
     for cancelled in [false, true] {
         let session = RefCell::new(EditorSession::new());
         let job_id = session
@@ -91,6 +92,7 @@ fn follow_up_is_consumed_only_by_its_build_completion() {
 
 #[test]
 fn a_successful_empty_script_build_completes_the_requested_play_chain() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),

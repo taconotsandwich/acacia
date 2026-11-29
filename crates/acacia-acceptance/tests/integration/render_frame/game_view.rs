@@ -361,6 +361,7 @@ impl Parity {
         storage: FrameStorage,
         then: impl FnOnce(&mut EditorSession, &RenderCoordinator, Vec<u8>) -> T,
     ) -> T {
+        crate::initialize_editor_registry();
         let mut state = EditorState::default();
         let root = self.project.to_str().expect("the project path is UTF-8");
         state.set_project("PlayerParity", root, "");

@@ -35,7 +35,14 @@ mod world_transform_3d;
 #[doc(hidden)]
 pub mod world_view;
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "host")]
+    lighting_bakes::schema::register(_registry);
+    #[cfg(feature = "host")]
+    primitive_meshes::register(_registry);
+    #[cfg(feature = "host")]
+    world_transform_3d::register(_registry);
+}
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {

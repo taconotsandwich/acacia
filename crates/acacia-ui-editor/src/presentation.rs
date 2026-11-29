@@ -1,9 +1,9 @@
 pub mod asset_inspector;
 pub mod asset_structure;
-mod preview;
+pub(crate) mod preview;
 pub mod ui_document;
 #[cfg(feature = "world-view")]
-mod viewport;
+pub(crate) mod viewport;
 
 #[cfg(test)]
 #[path = "tests/presentation_panels.rs"]

@@ -25,6 +25,8 @@ acacia_editor_rs::package_asset!("Palette.html");
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "routes")]
     routes::register(_registry);
+    #[cfg(feature = "host")]
+    host::register(_registry);
 }
 
 #[cfg(all(test, feature = "host"))]

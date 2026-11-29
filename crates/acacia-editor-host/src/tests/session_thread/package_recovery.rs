@@ -6,6 +6,7 @@ use super::*;
 
 #[test]
 fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
     let (session, _) = EditorSession::create_project(&project, None).unwrap();

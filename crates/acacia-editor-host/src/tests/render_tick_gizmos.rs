@@ -44,6 +44,7 @@ fn turret(range: f64) -> acacia_binary::Value {
 /// A base at x = 10 with two turrets under it, the first selected, and a
 /// node without the script.
 fn turret_session() -> EditorSession {
+    crate::initialize_editor_registry();
     let mut base = Node::new(BASE, "Base");
     base.position = [10.0, 0.0, 0.0];
     let mut selected = Node::new(SELECTED, "Selected Turret");

@@ -3,6 +3,7 @@ use acacia_ui_controls::TimeSpanDrag;
 
 #[test]
 fn timeline_gestures_keep_untouched_timing_at_source_precision() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("timeline-precision");
     let (mut session, _) = EditorSession::create_project(&project, None).unwrap();
@@ -59,6 +60,7 @@ fn timeline_gestures_keep_untouched_timing_at_source_precision() {
 
 #[test]
 fn timeline_gestures_preview_without_writes_and_commit_one_undoable_edit() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("timeline-editor");
     let (mut session, _) = EditorSession::create_project(&project, None).unwrap();

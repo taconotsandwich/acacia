@@ -22,6 +22,7 @@ struct MapProject {
 
 impl MapProject {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("project");
         let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

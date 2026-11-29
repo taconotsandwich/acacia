@@ -68,6 +68,7 @@ fn linked_menu() {
 }
 
 fn services(project: &std::path::Path) -> Rc<EditorServices> {
+    crate::initialize_editor_registry();
     std::fs::write(
         project.join("acacia.toml"),
         "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",

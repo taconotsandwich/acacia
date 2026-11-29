@@ -21,6 +21,7 @@ fn finishing_only_releases_the_matching_build() {
 
 #[test]
 fn cancelled_build_discards_a_late_success() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Build Plugins");
     session.start_job(job_id);
@@ -53,6 +54,7 @@ fn cancelled_build_discards_a_late_success() {
 
 #[test]
 fn stale_completion_cannot_finish_a_different_build() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let stale = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Old build");
     let current = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Current build");
@@ -185,6 +187,7 @@ fn running_player_build(session: &mut EditorSession, work: &mut BuildService) ->
 
 #[test]
 fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
     let job_id = running_player_build(&mut session, &mut work);
@@ -214,6 +217,7 @@ fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
 
 #[test]
 fn an_ended_player_build_reports_how_it_ended() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
     let failed = project::PlatformBuildError::Failed { code: Some(2) };
@@ -257,6 +261,7 @@ fn an_ended_player_build_reports_how_it_ended() {
 
 #[test]
 fn waiting_for_one_player_build_preserves_other_completion_reports() {
+    crate::initialize_editor_registry();
     let session = std::cell::RefCell::new(EditorSession::new());
     let mut work = BuildService::new();
     let older = session
@@ -289,6 +294,7 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
 
 #[test]
 fn a_player_build_that_cannot_start_still_reports_a_failure() {
+    crate::initialize_editor_registry();
     // No project is open, so the platform build is not enabled.
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
@@ -317,6 +323,7 @@ mod declaration_reload;
 
 #[test]
 fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
+    crate::initialize_editor_registry();
     struct Builder {
         project_dir: std::path::PathBuf,
         outcome: BuildOutcome,

@@ -16,6 +16,7 @@ fn exts(list: &[&str]) -> HashSet<String> {
 
 #[test]
 fn missing_project_leaves_import_watcher_disabled() {
+    crate::initialize_editor_registry();
     let session = EditorSession::new();
 
     assert!(build_import_watcher(&session).is_none());
@@ -49,6 +50,7 @@ fn worker_reaping_joins_only_finished_threads() {
 
 #[test]
 fn cancellation_retains_the_import_flight_until_terminal_delivery() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import two assets");
     session.start_job(job_id);

@@ -212,6 +212,7 @@ fn failed_enter_and_backend_death_leave_no_active_backend() {
 
 #[test]
 fn an_empty_rebuild_enters_play_but_a_closed_build_service_does_not() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),

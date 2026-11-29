@@ -1,5 +1,6 @@
 #[test]
 fn create_timeline_asset_exposes_timeline_inspector_section() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -34,6 +35,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
 
 #[test]
 fn set_timeline_duration_rewrites_timeline_file() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -69,6 +71,7 @@ fn set_timeline_duration_rewrites_timeline_file() {
 
 #[test]
 fn selected_timeline_view_parses_tracks_and_clips() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -154,6 +157,7 @@ fn parse_timeline_tracks_clip_count_matches_surfaced_clips() {
 
 #[test]
 fn timeline_inspector_duration_preserves_authored_precision() {
+    crate::initialize_editor_registry();
     // The inspector formats the duration from f64 so the displayed value
     // matches the value authored on disk; an f32 round-trip would truncate
     // 1234.5678 to 1234.5677.
@@ -191,6 +195,7 @@ fn project_with_empty_timeline() -> (
     String,
     PathBuf,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

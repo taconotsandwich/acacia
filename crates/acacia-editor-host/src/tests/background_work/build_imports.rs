@@ -108,6 +108,7 @@ impl Drop for Fixture {
 
 impl Fixture {
     pub(super) fn new() -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir(temp.path().join("assets")).unwrap();
         std::fs::write(

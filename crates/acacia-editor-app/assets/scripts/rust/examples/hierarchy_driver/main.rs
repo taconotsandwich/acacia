@@ -21,6 +21,7 @@ pub(crate) const MODE_ARGUMENT: &str = "--acceptance-hierarchy-callback-driver";
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    crate::initialize_editor_registry();
     let response = match read_request().and_then(|request| execute::execute(&request)) {
         Ok(observation) => HierarchyCallbackResponse::observed(observation),
         Err(error) => HierarchyCallbackResponse::rejected(error),

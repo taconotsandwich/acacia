@@ -23,6 +23,14 @@ mod world_view;
 
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     routes::register(registry);
+    #[cfg(feature = "host")]
+    host::register(registry);
+    #[cfg(feature = "host")]
+    registration::register(registry);
+    #[cfg(feature = "host")]
+    presentation::preview::register(registry);
+    #[cfg(all(feature = "host", feature = "world-view"))]
+    presentation::viewport::register(registry);
 }
 
 #[cfg(all(test, feature = "host"))]

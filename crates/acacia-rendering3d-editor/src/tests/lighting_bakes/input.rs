@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn saved_input_uses_actual_document_identity_and_rejects_colliding_unsaved_hint() {
+    crate::initialize_editor_registry();
     let (project, session) = saved();
     let input = Input::saved(&session).unwrap();
     assert!(input.current(&session));

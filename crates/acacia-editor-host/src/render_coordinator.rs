@@ -43,7 +43,7 @@ pub use requests::{
 };
 pub mod surfaces;
 pub mod tick;
-mod timeline;
+pub(crate) mod timeline;
 pub use timeline::{TIMELINE_PACKAGE, TimelineScrubEnd, TimelineScrubUpdate};
 mod frame_preview;
 

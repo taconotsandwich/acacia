@@ -249,6 +249,7 @@ fn entering_play_ends_the_preview_and_none_opens_until_play_stops() {
 
 #[test]
 fn a_project_switch_ends_the_preview() {
+    crate::initialize_editor_registry();
     let (temp, mut session, _) = project();
     let source = previewing(&mut session);
     let other = temp.path().join("other");

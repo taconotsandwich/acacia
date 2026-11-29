@@ -106,6 +106,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    crate::initialize_editor_registry();
     match execute(std::env::args().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

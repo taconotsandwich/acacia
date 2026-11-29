@@ -1,10 +1,9 @@
 use acacia_api_desc::FieldType;
 use acacia_editor::data_fields::DataFieldDescriptor;
-use acacia_editor::package::{BUILTIN_DATA_SCHEMAS, BuiltinDataSchemaProvider};
+use acacia_editor::package::BuiltinDataSchemaProvider;
 use acacia_light3d::LightingBakeProfile;
 
-#[linkme::distributed_slice(BUILTIN_DATA_SCHEMAS)]
-static PROFILE: BuiltinDataSchemaProvider = BuiltinDataSchemaProvider {
+const PROFILE: BuiltinDataSchemaProvider = BuiltinDataSchemaProvider {
     package: "acacia-rendering3d",
     name: "LightingBakeProfile",
     fields: profile_fields,
@@ -52,4 +51,8 @@ fn profile_fields() -> Vec<DataFieldDescriptor> {
         default: Some(default),
     })
     .collect()
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PROFILE);
 }

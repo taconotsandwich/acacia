@@ -47,8 +47,7 @@ impl EditorSession {
         let Some(row) = panel.rows.iter().find(|row| row.stamp == stamp) else {
             return rejected("Inspector target changed; the stale edit was discarded.");
         };
-        let mut providers: Vec<_> = crate::package::INSPECTOR_ACTIONS.iter().collect();
-        providers.sort_by_key(|provider| provider.package);
+        let providers = crate::package::inspector_actions();
         providers
             .into_iter()
             .find_map(|provider| (provider.action)(self, row, action))

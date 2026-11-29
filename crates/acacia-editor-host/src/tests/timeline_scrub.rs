@@ -1,4 +1,4 @@
-use acacia_editor::package::{SCENE_PREVIEWS, ScenePreviewProvider};
+use acacia_editor::package::ScenePreviewProvider;
 use acacia_editor::state::EditorStateError;
 use acacia_node::NodeFile;
 
@@ -8,8 +8,7 @@ use crate::test_support::world_view::TestWorldView;
 
 /// The scene preview the scrub drives, standing in for the timeline
 /// package's, which this crate does not link: the authored scene at any time.
-#[linkme::distributed_slice(SCENE_PREVIEWS)]
-static AUTHORED_SCENE: ScenePreviewProvider = ScenePreviewProvider {
+const AUTHORED_SCENE: ScenePreviewProvider = ScenePreviewProvider {
     package: TIMELINE_PACKAGE,
     scene_at: authored_scene,
     scrub: no_scrub,
@@ -30,6 +29,7 @@ fn no_time(_session: &EditorSession) -> Option<f32> {
 }
 
 fn fixture() -> (RenderCoordinator, EditorSession) {
+    crate::initialize_editor_registry();
     let renderer = || TestWorldView::new(16, 16);
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -91,4 +91,8 @@ fn failed_capture_releases_scrub_ownership_and_keeps_authoring_available() {
     assert!(session.to_node_file().is_ok());
     let subsequent = render.scrub_timeline(&session, TimelineScrubAction::Update { time: 2.0 });
     assert!(subsequent.playhead.is_none());
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(AUTHORED_SCENE);
 }

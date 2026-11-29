@@ -11,6 +11,7 @@ pub(super) fn panel(thread: &SessionThread) -> InspectorPanel {
 
 #[test]
 fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };
@@ -190,6 +191,7 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
 
 #[test]
 fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling() {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };
@@ -445,6 +447,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
 
 #[test]
 fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

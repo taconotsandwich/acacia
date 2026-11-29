@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn reuse_requires_a_build_that_covers_the_pending_play_work() {
+    crate::initialize_editor_registry();
     for (kind, native_scripts, scripts, native_plugins, expected) in [
         (
             BuildKind::Scripts,
@@ -85,6 +86,7 @@ fn reuse_requires_a_build_that_covers_the_pending_play_work() {
 
 #[test]
 fn reusing_a_plugin_build_preserves_its_script_follow_up() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Build Plugins");
     session.start_job(job_id);
@@ -115,6 +117,7 @@ fn reusing_a_plugin_build_preserves_its_script_follow_up() {
 
 #[test]
 fn a_reused_plugin_build_failure_names_the_build_in_one_error() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let job_id = session.enqueue_job(EditorJobKind::BuildNativePlugins, "Build Plugins");
     session.start_job(job_id);

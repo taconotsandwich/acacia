@@ -14,6 +14,7 @@ use acacia_editor::state::AssetLifecycleState;
 /// startup). The `TempDir` stays alive with the session, because creating a
 /// primitive writes its mesh asset into the project directory.
 fn primitive_session() -> (tempfile::TempDir, EditorSession, usize) {
+    crate::initialize_editor_registry();
     fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
         acacia_api_desc::component_descriptor!(
             DescriptorKey::new(key).unwrap(),

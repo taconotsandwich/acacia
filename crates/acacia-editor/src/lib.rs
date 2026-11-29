@@ -38,7 +38,8 @@ pub use history::{EditorHistoryReplay, EditorTransactionId};
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        let registry = acacia_editor_protocol::EditorRegistry::default();
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        host::tests::package_routes::register(&mut registry);
         acacia_editor_protocol::install_editor_registry(registry);
     });
 }

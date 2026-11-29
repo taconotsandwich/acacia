@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn session_undo_redo_timeline_track_and_clip_edits() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -78,6 +79,7 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
 
 #[test]
 fn session_asset_undo_and_redo_leave_an_externally_edited_source_alone() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

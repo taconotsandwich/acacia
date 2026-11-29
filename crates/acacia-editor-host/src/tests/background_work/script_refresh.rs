@@ -77,6 +77,7 @@ impl Fixture {
     }
 
     fn with_plugin(native: bool, editor: bool) -> Self {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();

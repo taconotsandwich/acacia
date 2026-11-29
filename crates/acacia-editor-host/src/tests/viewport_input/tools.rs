@@ -31,6 +31,7 @@ struct Tools {
 
 impl Tools {
     fn install() -> Self {
+        crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let marker = directory.path().join("tools.txt");
         let source = include_str!("tool_fixture.cs").replace(

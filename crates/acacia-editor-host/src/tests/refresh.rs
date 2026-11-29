@@ -5,6 +5,7 @@ use acacia_editor::state::EditorState;
 
 #[test]
 fn selection_refresh_updates_renderer_without_consuming_pending_frames() {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     let mut session = EditorSession::from_state(state);
@@ -23,6 +24,7 @@ fn selection_refresh_updates_renderer_without_consuming_pending_frames() {
 
 #[test]
 fn asset_refresh_invalidates_cached_preview_and_preserves_settling_budget() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::from_state(EditorState::default());
     let render = render();
     render.state_mut().active_asset_preview =
@@ -50,6 +52,7 @@ fn render() -> RenderCoordinator {
 
 #[test]
 fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     state.create_node();

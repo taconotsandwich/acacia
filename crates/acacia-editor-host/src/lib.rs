@@ -72,7 +72,10 @@ pub mod profiler_projection;
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        let registry = acacia_editor_protocol::EditorRegistry::default();
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        session_thread::tests::frames::files::register(&mut registry);
+        thumbnails::tests::register(&mut registry);
+        render_coordinator::timeline::tests::register(&mut registry);
         acacia_editor_protocol::install_editor_registry(registry);
     });
 }

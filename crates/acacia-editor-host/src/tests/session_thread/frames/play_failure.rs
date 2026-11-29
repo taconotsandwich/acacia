@@ -6,6 +6,7 @@ use acacia_editor::state::ConsoleLevel;
 
 #[test]
 fn startup_failure_keeps_the_editor_session_alive_in_edit_with_one_error() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),

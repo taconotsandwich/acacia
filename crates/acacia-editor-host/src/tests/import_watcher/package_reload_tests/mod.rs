@@ -48,6 +48,7 @@ fn reads_over_idle_ticks(watcher: &mut ImportWatcher, session: &mut EditorSessio
 
 #[test]
 fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("create project temp dir");
     let root = project.path().join("idle");
     EditorSession::create_project(&root, None).expect("create project");
@@ -78,6 +79,7 @@ fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
 
 #[test]
 fn a_manifest_that_fails_to_reload_tells_the_session_once() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("create project temp dir");
     let root = project.path().join("broken");
     EditorSession::create_project(&root, None).expect("create project");

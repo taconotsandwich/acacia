@@ -9,7 +9,12 @@ pub mod play_key_labels;
 #[cfg(feature = "host")]
 mod play_keys;
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "host")]
+    control_schemes::register(_registry);
+    #[cfg(feature = "host")]
+    play_keys::register(_registry);
+}
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {

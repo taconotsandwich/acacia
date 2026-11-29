@@ -2,9 +2,7 @@
 
 use acacia_editor::host::command_response;
 use acacia_editor::host::route_args::{request_number, string_arg};
-use acacia_editor::package::{
-    FILE_FACTS, FileFact, FileFactsProvider, NEW_ASSETS, NewAssetProvider,
-};
+use acacia_editor::package::{FileFact, FileFactsProvider, NewAssetProvider};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{
     AnimationPanelView, ClipSourceView, EditorPanelSnapshot, SkeletonInspectionView,
@@ -45,8 +43,7 @@ impl FileFact for AnimationFacts {
     }
 }
 
-#[linkme::distributed_slice(FILE_FACTS)]
-static ANIMATION_FACTS: FileFactsProvider = FileFactsProvider {
+const ANIMATION_FACTS: FileFactsProvider = FileFactsProvider {
     package: PACKAGE,
     read: read_animation_facts,
     of: published_animation_facts,
@@ -89,8 +86,7 @@ fn published_animation_facts(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn F
 }
 
 /// An animation clip from the asset browser, or from its create route.
-#[linkme::distributed_slice(NEW_ASSETS)]
-static NEW_ANIMATION_CLIP: NewAssetProvider = NewAssetProvider {
+const NEW_ANIMATION_CLIP: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "animation-clip",
     create: create_animation_clip,
@@ -120,8 +116,7 @@ fn create_animation_clip_route(
 
 /// A sprite clip from the asset browser; sprite clips have no create route.
 #[cfg(feature = "animation2d")]
-#[linkme::distributed_slice(NEW_ASSETS)]
-static NEW_SPRITE_CLIP: NewAssetProvider = NewAssetProvider {
+const NEW_SPRITE_CLIP: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "sprite-clip",
     create: create_sprite_clip,
@@ -134,4 +129,11 @@ fn create_sprite_clip(
     name: &str,
 ) -> (EditorCommandResult, Option<String>) {
     session.create_sprite_clip(name)
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(ANIMATION_FACTS);
+    registry.add(NEW_ANIMATION_CLIP);
+    #[cfg(feature = "animation2d")]
+    registry.add(NEW_SPRITE_CLIP);
 }

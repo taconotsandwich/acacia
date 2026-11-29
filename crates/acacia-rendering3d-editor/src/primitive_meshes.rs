@@ -3,7 +3,7 @@
 //! the shapes of the editor's "primitive-mesh" asset template.
 
 use acacia_core::AssetId;
-use acacia_editor::package::{NEW_ASSET_TEMPLATES, NewAssetTemplateProvider};
+use acacia_editor::package::NewAssetTemplateProvider;
 use acacia_editor::project::{
     EditorProjectError, import_project_asset, normalize_asset_stem, open_project_dir_from_state,
 };
@@ -11,8 +11,7 @@ use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSessi
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
-#[linkme::distributed_slice(NEW_ASSET_TEMPLATES)]
-static PRIMITIVE_MESH: NewAssetTemplateProvider = NewAssetTemplateProvider {
+const PRIMITIVE_MESH: NewAssetTemplateProvider = NewAssetTemplateProvider {
     package: "acacia-rendering3d",
     kind: "primitive-mesh",
     folder: "meshes",
@@ -105,3 +104,7 @@ fn create_primitive_mesh_asset(
 #[cfg(test)]
 #[path = "tests/primitive_meshes.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PRIMITIVE_MESH);
+}

@@ -42,4 +42,4 @@ impl EditorHost {
 
 #[cfg(test)]
 #[path = "tests/host/mod.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -130,6 +130,7 @@ fn schema() -> GraphSchema {
 }
 
 fn opened() -> (EditorSession, tempfile::TempDir, GraphSurfaceState) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) =
         EditorSession::create_project(temp.path().join("project"), None).unwrap();

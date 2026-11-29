@@ -7,6 +7,7 @@ mod schema;
 mod workflow;
 
 fn saved() -> (tempfile::TempDir, EditorSession) {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::create_dir(project.path().join("assets")).unwrap();
     let source = r#"[node_file]

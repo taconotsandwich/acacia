@@ -18,6 +18,7 @@ fn csharp_drawer_draws_a_rust_field_through_the_same_attribute_key() {
 }
 
 fn draw(rust: bool) {
+    crate::initialize_editor_registry();
     let _turn = managed_session_turn();
     let dirs = project::build(rust);
     let project = dirs[0].path();

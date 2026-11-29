@@ -15,6 +15,7 @@ fn a_subasset_opens_the_source_file_that_contains_it() {
 
 #[test]
 fn save_selection_rejects_a_replacement_world_without_writing_it() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&root, None).unwrap();
@@ -36,6 +37,7 @@ fn save_selection_rejects_a_replacement_world_without_writing_it() {
 
 #[test]
 fn saving_the_captured_world_updates_its_document_path() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");
     let (mut session, _) = EditorSession::create_project(&root, None).unwrap();

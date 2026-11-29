@@ -293,6 +293,7 @@ fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
 }
 
 fn fixture_session(project: &std::path::Path) -> acacia_editor::session::EditorSession {
+    crate::initialize_editor_registry();
     let (mut session, _) =
         acacia_editor::session::EditorSession::create_project(project, None).unwrap();
     assert!(session.new_world(None).is_success());
@@ -462,6 +463,7 @@ pub fn check() {
 
 #[cfg(not(test))]
 fn main() -> Result<(), String> {
+    crate::initialize_editor_registry();
     use acacia_benchmark_support::{record_measurement, set_case};
 
     let mut arguments = std::env::args_os().skip(1);

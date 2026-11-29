@@ -73,6 +73,7 @@ impl TimelineTrackDescriptor for CueTrack {
 /// A new project at `root` with the timeline package on and an empty timeline,
 /// and the timeline's registry path.
 fn create_project(root: &Path) -> String {
+    crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
     let manifest_path = root.join("acacia.toml");
     let mut manifest = std::fs::read_to_string(&manifest_path)

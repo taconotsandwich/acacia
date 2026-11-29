@@ -18,6 +18,10 @@ pub(crate) fn install() {
         acacia_graph_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-input"))]
         acacia_input_editor::register(&mut registry);
+        #[cfg(all(unix, feature = "acacia-navigation2d"))]
+        acacia_navigation2d_editor::register(&mut registry);
+        #[cfg(all(unix, feature = "acacia-navigation3d"))]
+        acacia_navigation3d_editor::register(&mut registry);
         #[cfg(all(
             unix,
             any(feature = "acacia-navigation2d", feature = "acacia-navigation3d")
@@ -31,6 +35,8 @@ pub(crate) fn install() {
         acacia_rendering_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-terrain2d"))]
         acacia_terrain_editor::register(&mut registry);
+        #[cfg(all(unix, feature = "acacia-tilemap"))]
+        acacia_tilemap2d_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-tilemap3d"))]
         acacia_tilemap_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-timeline"))]

@@ -1,11 +1,10 @@
 use crate::routes::GraphRoute;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
-use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
+use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor::state::EditorPanelSnapshot;
 
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-graph",
     dispatch,
     query,
@@ -546,4 +545,8 @@ fn graph_snapshot(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
         Ok(value) => EditorHostResponse::success(Some(value)),
         Err(response) => response,
     }
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
 }

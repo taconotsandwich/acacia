@@ -214,6 +214,7 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
 
 #[test]
 fn user_scope_settings_save_outside_the_project() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("project");
     EditorSession::create_project(&root, None).unwrap();
@@ -288,6 +289,7 @@ struct PagesEditor {
 /// The pages' editor with the plugin loaded, the grid size saved as 24 and
 /// the Inspector on Project Settings.
 fn pages_editor(rust: bool) -> PagesEditor {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),

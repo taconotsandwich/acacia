@@ -575,4 +575,4 @@ fn serve<F>(
 
 #[cfg(test)]
 #[path = "tests/session_thread/mod.rs"]
-mod tests;
+pub(crate) mod tests;

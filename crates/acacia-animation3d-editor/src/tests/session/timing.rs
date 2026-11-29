@@ -7,6 +7,7 @@ use super::*;
 
 #[test]
 fn session_sprite_animation_clip_timing_edit_rewrites_asset_and_refreshes_surfaces() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
@@ -81,6 +82,7 @@ fn session_sprite_animation_clip_timing_edit_rewrites_asset_and_refreshes_surfac
 
 #[test]
 fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfaces() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

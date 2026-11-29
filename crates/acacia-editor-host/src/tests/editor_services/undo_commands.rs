@@ -22,6 +22,7 @@ fn operation(api: &str, value: serde_json::Value) -> EditorHostRequest {
 
 #[test]
 fn execute_applies_and_records_one_step_and_joins_an_open_scope() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().new_world(None);
     let create = || {
@@ -92,6 +93,7 @@ fn execute_applies_and_records_one_step_and_joins_an_open_scope() {
 
 #[test]
 fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().new_world(None);
     let before = services.session().borrow().snapshot();
@@ -147,6 +149,7 @@ fn execute_uses_the_actual_before_state_and_failed_edits_leave_history_alone() {
 
 #[test]
 fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     for kind in [
         "ImportAsset",
@@ -176,6 +179,7 @@ fn execute_refuses_operations_without_an_undo_path_before_touching_history() {
 }
 
 fn applied_rename_services() -> std::rc::Rc<crate::editor_services::EditorServices> {
+    crate::initialize_editor_registry();
     use acacia_editor::state::{EditorState, Node, NodeDimension};
     let mut state = EditorState::default();
     state.new_world("assets/worlds/record.acacia");
@@ -306,6 +310,7 @@ fn record_refuses_descriptors_without_a_complete_inverse() {
 
 #[test]
 fn clear_empties_both_stacks_without_reverting_the_current_edit() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
     services.session().borrow_mut().activate_tool("rotate");
@@ -355,6 +360,7 @@ fn clear_empties_both_stacks_without_reverting_the_current_edit() {
 
 #[test]
 fn clear_is_refused_in_an_open_scope_and_preserves_the_collected_edits() {
+    crate::initialize_editor_registry();
     let services = crate::editor_services::fixture::services_for_session(EditorSession::new());
     services.session().borrow_mut().activate_tool("move");
     let scope = services

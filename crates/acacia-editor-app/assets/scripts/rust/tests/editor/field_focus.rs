@@ -137,6 +137,7 @@ fn assert_return_keeps_focus(
 /// A node with a custom component of scalar, vec2 and array fields, one
 /// element in each array.
 fn tuning() -> (App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

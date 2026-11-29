@@ -27,7 +27,7 @@ mod lists;
 mod nodes;
 mod references;
 mod regions;
-mod registration;
+pub(crate) mod registration;
 pub mod schemas;
 mod view;
 

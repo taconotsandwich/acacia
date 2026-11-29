@@ -44,6 +44,7 @@ fn fixture() -> Rc<EditorServices> {
 }
 
 fn fixture_with(state: EditorState) -> Rc<EditorServices> {
+    crate::initialize_editor_registry();
     let linked = Rc::new(LinkedEditorSession::default());
     let services = Rc::new(
         EditorServices::headless(EditorSession::from_state(state))
@@ -187,6 +188,7 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
         acacia_editor_protocol::decode_response(&line).unwrap()
     }
     fn start(headless: bool) -> SessionThread {
+        crate::initialize_editor_registry();
         SessionThread::spawn_services(move || {
             let mut state = EditorState::default();
             state.new_world("assets/worlds/main.acacia");
@@ -556,6 +558,7 @@ async fn cleanup() {
 
 #[test]
 fn a_retiring_invocation_cannot_edit_a_replacement_project() {
+    crate::initialize_editor_registry();
     let services = fixture();
     let submitted = invoke(
         &services,

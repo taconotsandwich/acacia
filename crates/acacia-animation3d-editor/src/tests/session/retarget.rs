@@ -18,6 +18,7 @@ fn document() -> RetargetMapDocument {
 }
 
 fn session_with(draft: RetargetEditorSession) -> EditorSession {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     open_retarget_preview(&mut session, draft);
     session
@@ -200,6 +201,7 @@ fn the_panel_shows_the_draft_only_while_it_is_open() {
 
 #[test]
 fn replacing_the_project_ends_a_clean_draft() {
+    crate::initialize_editor_registry();
     let directory = tempfile::tempdir().unwrap();
     let (mut session, _) =
         EditorSession::create_project(directory.path().join("first"), None).unwrap();
@@ -225,6 +227,7 @@ fn replacing_the_project_ends_a_clean_draft() {
 
 #[test]
 fn closing_when_nothing_is_open_changes_nothing() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     assert_eq!(
         session.close_retarget_map(false).status,

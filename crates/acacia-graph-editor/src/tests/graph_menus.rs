@@ -11,6 +11,7 @@ fn open_graph_property_fixture(
     filename: &str,
     node_props: &[(&str, acacia_graph::GraphValue)],
 ) -> (EditorSession, tempfile::TempDir, acacia_graph::NodeId) {
+    crate::initialize_editor_registry();
     use acacia_graph::{
         GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId, descriptor,
     };

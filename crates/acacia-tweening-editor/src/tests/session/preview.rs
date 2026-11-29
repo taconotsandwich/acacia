@@ -7,6 +7,7 @@ use glam::Vec3;
 
 #[test]
 fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("assets")).unwrap();
     std::fs::write(
@@ -119,6 +120,7 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
 
 #[test]
 fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("assets")).unwrap();
     std::fs::write(

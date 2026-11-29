@@ -18,7 +18,10 @@ mod world_view;
 #[path = "tests/inspector.rs"]
 mod tests;
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "host")]
+    world_transform::register(_registry);
+}
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {

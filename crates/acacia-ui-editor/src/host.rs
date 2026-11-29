@@ -36,10 +36,9 @@ fn require_ui_package(host: &EditorSession) -> Result<(), EditorHostResponse> {
 
 use crate::routes::UiRoute;
 use crate::session::{CssEditing, UiEditing};
-use acacia_editor::host::package_routes::{PACKAGE_ROUTE_HANDLERS, PackageRouteHandler};
+use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor_protocol::routes::PackageRoute;
-#[linkme::distributed_slice(PACKAGE_ROUTE_HANDLERS)]
-static HANDLER: PackageRouteHandler = PackageRouteHandler {
+const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-ui",
     dispatch,
     query: |_, _, _| None,
@@ -250,3 +249,7 @@ impl UiRoutes for EditorSession {
 #[cfg(test)]
 #[path = "tests/host.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(HANDLER);
+}

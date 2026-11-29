@@ -9,6 +9,7 @@ fn tween_fixture() -> (
     acacia_core::Entity,
     std::path::PathBuf,
 ) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().to_path_buf();
     std::fs::create_dir(root.join("assets")).unwrap();

@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 use uuid::Uuid;
 
 mod input;
-mod schema;
+pub(crate) mod schema;
 mod worker;
 use input::Input;
 use worker::{Failure, Publication};

@@ -3,7 +3,7 @@
 
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor::{
-    package::{FILE_FACTS, FileFact, FileFactsProvider},
+    package::{FileFact, FileFactsProvider},
     project::{TIMELINE_DATA_TYPE, open_project_dir_from_state, read_data_document},
     state::TimelinePanelView,
 };
@@ -24,8 +24,7 @@ impl FileFact for TimelineDuration {
     }
 }
 
-#[linkme::distributed_slice(FILE_FACTS)]
-static TIMELINE_DURATION: FileFactsProvider = FileFactsProvider {
+const TIMELINE_DURATION: FileFactsProvider = FileFactsProvider {
     package: "acacia-timeline",
     read: read_timeline_duration,
     of: published_timeline_duration,
@@ -78,6 +77,7 @@ fn timeline_session(
     std::path::PathBuf,
     acacia_console::LogCollectorSender,
 ) {
+    crate::initialize_editor_registry();
     let root = temp.path().join("timelines");
     let recents = temp.path().join(RECENTS);
     EditorSession::create_project(&root, None).unwrap();
@@ -148,6 +148,7 @@ fn an_idle_live_session_shows_recents_another_window_wrote() {
 
 #[test]
 fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("player");
     let recents = temp.path().join(RECENTS);
@@ -217,4 +218,8 @@ fn an_idle_live_session_whose_files_stay_put_publishes_nothing() {
     assert_eq!(snapshot.recent_projects.len(), 1);
     assert_eq!(timeline_duration(&snapshot), Some(4.0));
     thread.stop().unwrap();
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TIMELINE_DURATION);
 }

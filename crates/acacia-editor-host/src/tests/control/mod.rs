@@ -60,6 +60,7 @@ fn closing_an_endpoint_does_not_remove_a_replacement_at_its_path() {
 
 #[test]
 fn dispatches_real_editor_commands_over_the_socket() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("editor.sock");
     // Dispatch each request against a fresh pair on the worker thread. Production

@@ -90,6 +90,7 @@ impl Rig {
     /// from the user state on the machine. The rig gives it a file of its
     /// own instead, so what the shell does is the same on every machine.
     pub fn open(project: Option<&Path>, gpu: &GpuDevice) -> Self {
+        crate::initialize_editor_registry();
         let recents = tempfile::tempdir().expect("a folder for the editor's recent projects");
         let launcher =
             LauncherService::with_recents_path(recents.path().join("recent-projects.toml"));
@@ -177,6 +178,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
 /// An editor over a world of [`FIXTURE_NODES`] nodes and one more,
 /// [`INSPECTED`], selected, whose component has [`FIXTURE_FIELDS`] fields.
 fn fixture_session() -> EditorSession {
+    crate::initialize_editor_registry();
     if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
         let directory = std::path::PathBuf::from(
             std::env::var_os("ACACIA_BENCH_FIXTURE")

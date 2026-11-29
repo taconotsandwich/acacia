@@ -9,6 +9,7 @@ use acacia_editor_protocol::{EditorHostValue, routes::api};
 use super::*;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
+    crate::initialize_editor_registry();
     EditorSession::default().with_launcher(LauncherService::with_recents_path(
         temp.path().join("recent-projects.toml"),
     ))
@@ -185,6 +186,7 @@ fn host_open_requires_the_canonical_path_argument() {
 
 #[test]
 fn host_open_keeps_the_visible_session_on_its_current_project() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().expect("tempdir");
     let root = temp.path().canonicalize().expect("canonical tempdir");
     let current_project = root.join("current-project");

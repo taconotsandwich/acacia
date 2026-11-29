@@ -90,6 +90,7 @@ fn a_move_goes_only_where_the_schema_lets_it_stand() {
 
 #[test]
 fn ordered_children_take_the_order_a_drag_gives_and_keep_it_through_a_reopen() {
+    crate::initialize_editor_registry();
     let (temp, mut session) = created();
     let sequence = created_node(&mut session, SEQUENCE);
     enter(&mut session, &sequence);

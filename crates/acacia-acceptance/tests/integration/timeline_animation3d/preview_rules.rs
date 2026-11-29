@@ -284,6 +284,7 @@ fn the_time_and_the_owner_survive_a_reimport() {
 
 #[test]
 fn a_preview_ends_with_its_project() {
+    crate::initialize_editor_registry();
     for kind in KINDS {
         let mut bench = Bench::open(kind);
         bench.scrub(0.25);

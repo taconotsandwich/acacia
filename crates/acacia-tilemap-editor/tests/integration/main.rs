@@ -45,6 +45,7 @@ fn initialize_editor_registry() {
     INSTALL.call_once(|| {
         let mut registry = acacia_editor_protocol::EditorRegistry::default();
         acacia_tilemap_editor::register(&mut registry);
+        tool::register(&mut registry);
         acacia_editor_protocol::install_editor_registry(registry);
     });
 }

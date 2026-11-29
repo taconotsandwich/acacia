@@ -7,6 +7,7 @@ use acacia_paths::AcaciaPaths;
 use std::path::Path;
 
 fn open(root: &Path, paths: &AcaciaPaths) -> EditorSession {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.set_project("View", root.display().to_string(), "Loaded");
     let mut session = EditorSession::from_state(state);

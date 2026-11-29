@@ -3,6 +3,7 @@ use crate::managed_editor::NodeCreationDeclaration;
 
 #[test]
 fn declaration_creation_validates_dimension_and_preserves_undo() {
+    crate::initialize_editor_registry();
     let mut state = acacia_editor::state::EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     let mut session = EditorSession::from_state(state);

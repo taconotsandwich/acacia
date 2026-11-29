@@ -24,6 +24,12 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "acacia-input")]
     acacia_input_editor::register(_registry);
     #[cfg(unix)]
+    #[cfg(feature = "acacia-navigation2d")]
+    acacia_navigation2d_editor::register(_registry);
+    #[cfg(unix)]
+    #[cfg(feature = "acacia-navigation3d")]
+    acacia_navigation3d_editor::register(_registry);
+    #[cfg(unix)]
     #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
     acacia_navigation_core_editor::register(_registry);
     #[cfg(unix)]
@@ -38,6 +44,9 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(unix)]
     #[cfg(feature = "acacia-terrain2d")]
     acacia_terrain_editor::register(_registry);
+    #[cfg(unix)]
+    #[cfg(feature = "acacia-tilemap")]
+    acacia_tilemap2d_editor::register(_registry);
     #[cfg(unix)]
     #[cfg(feature = "acacia-tilemap3d")]
     acacia_tilemap_editor::register(_registry);

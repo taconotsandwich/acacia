@@ -244,6 +244,7 @@ impl GraphSchemaHooks for Unloaded {
 /// A project with the domain's schema installed and the counter template's
 /// document open as a Graph source.
 fn project(hooks: Box<dyn GraphSchemaHooks + Send>) -> (tempfile::TempDir, EditorSession) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

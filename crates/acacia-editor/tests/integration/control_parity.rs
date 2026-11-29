@@ -17,6 +17,7 @@ struct DirectHostDriver {
 
 impl DirectHostDriver {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new(),
@@ -37,6 +38,7 @@ struct NdjsonDriver {
 
 impl NdjsonDriver {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         Self {
             host: EditorHost::new(),
             session: EditorSession::new(),

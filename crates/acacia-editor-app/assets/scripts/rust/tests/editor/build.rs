@@ -18,6 +18,7 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
 fn build_fixture(
     packages: &[&str],
 ) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     manifest(temp.path(), packages);
     let mut state = EditorState::default();

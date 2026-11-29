@@ -7,6 +7,7 @@ mod ui {
     use acacia_editor::state::{AssetEntry, EditorState};
 
     fn fixture() -> (tempfile::TempDir, EditorSession) {
+        crate::initialize_editor_registry();
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(temp.path().join("assets")).unwrap();
         std::fs::write(temp.path().join("assets/ui.html"), "<panel data-acacia-id=\"root\"><button data-acacia-id=\"button\" id=\"submit\">Go</button></panel>").unwrap();

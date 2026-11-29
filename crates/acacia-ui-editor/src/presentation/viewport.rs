@@ -6,9 +6,7 @@
 
 use acacia_core::AssetId;
 use acacia_editor::authoring_source::{is_node_asset, project_source_file};
-use acacia_editor::package::{
-    PackageViewportPreview, PreviewSurface, VIEWPORT_PREVIEWS, ViewportPreviewProvider,
-};
+use acacia_editor::package::{PackageViewportPreview, PreviewSurface, ViewportPreviewProvider};
 use acacia_editor::presentation::preview::{AssetPreviewSelection, UiDocumentPreviewMode};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_host::viewport_preview_key::viewport_source_stamp;
@@ -19,8 +17,7 @@ use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
 const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
 const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
-#[linkme::distributed_slice(VIEWPORT_PREVIEWS)]
-static UI_DOCUMENT_VIEWPORT: ViewportPreviewProvider = ViewportPreviewProvider {
+const UI_DOCUMENT_VIEWPORT: ViewportPreviewProvider = ViewportPreviewProvider {
     package: "acacia-ui",
     preview,
 };
@@ -374,4 +371,8 @@ fn ui_preview_world_placement_node() -> NodeData {
         instance: None,
         overrides: None,
     }
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(UI_DOCUMENT_VIEWPORT);
 }

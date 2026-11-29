@@ -4,9 +4,7 @@
 //! content names everything the markers are drawn from.
 
 use acacia_core::AssetId;
-use acacia_editor::package::{
-    PackageViewportPreview, PreviewMarkers, VIEWPORT_PREVIEWS, ViewportPreviewProvider,
-};
+use acacia_editor::package::{PackageViewportPreview, PreviewMarkers, ViewportPreviewProvider};
 use acacia_editor::presentation::preview::AssetPreviewSelection;
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -19,8 +17,7 @@ use crate::retarget_authoring::RetargetEditorSnapshot;
 
 use super::{clip_preview, markers};
 
-#[linkme::distributed_slice(VIEWPORT_PREVIEWS)]
-static ANIMATION_VIEWPORT: ViewportPreviewProvider = ViewportPreviewProvider {
+const ANIMATION_VIEWPORT: ViewportPreviewProvider = ViewportPreviewProvider {
     package: "acacia-animation3d",
     preview,
 };
@@ -278,3 +275,7 @@ fn preview<'a>(
 #[cfg(test)]
 #[path = "../tests/presentation/viewport.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(ANIMATION_VIEWPORT);
+}

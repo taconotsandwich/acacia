@@ -27,13 +27,10 @@ pub struct SettingsTableEditor {
     pub validate: fn(table: &acacia_binary::Table) -> Result<(), String>,
 }
 
-/// Every linked package's editor for tables of its settings.
-#[linkme::distributed_slice]
-pub static SETTINGS_TABLE_EDITORS: [SettingsTableEditor];
-
 /// The editors of the tables of the settings category `category`.
 pub(crate) fn table_editors(category: &str) -> impl Iterator<Item = &'static SettingsTableEditor> {
-    SETTINGS_TABLE_EDITORS
+    acacia_editor_protocol::editor_registry()
+        .entries::<SettingsTableEditor>()
         .iter()
         .filter(move |editor| editor.category == category)
 }

@@ -39,6 +39,7 @@ fn play_state(thread: &SessionThread) -> PlaySessionState {
 pub(super) fn project(
     backend: Backend,
 ) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
         temp.path().join("acacia.toml"),

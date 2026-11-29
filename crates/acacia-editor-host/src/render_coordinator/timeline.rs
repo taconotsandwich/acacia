@@ -169,4 +169,4 @@ impl RenderCoordinator {
 
 #[cfg(test)]
 #[path = "../tests/timeline_scrub.rs"]
-mod tests;
+pub(crate) mod tests;

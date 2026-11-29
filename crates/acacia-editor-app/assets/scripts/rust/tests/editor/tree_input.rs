@@ -35,6 +35,7 @@ fn key(app: &mut App, name: &str) {
 
 #[test]
 fn preloaded_hierarchy_mounts_expanded_children_before_selection() {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         assert!(session.new_world(None).is_success());

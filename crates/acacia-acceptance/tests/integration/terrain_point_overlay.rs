@@ -132,6 +132,7 @@ struct PointEditor {
 
 impl PointEditor {
     fn new() -> Self {
+        crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(project.path().join("acacia.toml"),
             "[project]\nname = \"point-editor\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-terrain2d\"]\n").unwrap();

@@ -4,7 +4,7 @@
 mod interaction;
 mod keys;
 mod preview;
-mod registration;
+pub(crate) mod registration;
 
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::{EditorStateError, TimelineSampleEdit};

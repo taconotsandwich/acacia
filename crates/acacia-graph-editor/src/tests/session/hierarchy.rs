@@ -170,6 +170,7 @@ fn created_from(
     schema: GraphSchema,
     hooks: Option<Box<dyn GraphSchemaHooks + Send>>,
 ) -> (tempfile::TempDir, EditorSession) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();

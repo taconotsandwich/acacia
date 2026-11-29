@@ -5,12 +5,11 @@
 
 use std::path::Path;
 
-use acacia_editor::package::{ASSET_KINDS, AssetKindClaim, AssetKindProvider};
+use acacia_editor::package::{AssetKindClaim, AssetKindProvider};
 use acacia_editor::project::registry_source_file;
 use acacia_editor::state::InspectorField;
 
-#[linkme::distributed_slice(ASSET_KINDS)]
-static VIDEO_ASSETS: AssetKindProvider = AssetKindProvider {
+const VIDEO_ASSETS: AssetKindProvider = AssetKindProvider {
     package: "acacia-video",
     // A video source is not an `.acaciadata` document, so no type header
     // routes a field edit here.
@@ -97,3 +96,7 @@ fn video_inspector_fields(
 #[cfg(test)]
 #[path = "tests/inspector/mod.rs"]
 mod tests;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(VIDEO_ASSETS);
+}

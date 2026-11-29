@@ -5,7 +5,7 @@ use std::rc::Rc;
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
 use acacia_editor::host::EditorHost;
-use acacia_editor::package::{WORLD_TRANSFORMS_3D, WorldTransform3DProvider};
+use acacia_editor::package::WorldTransform3DProvider;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
@@ -29,8 +29,7 @@ const TOOL: &str = "acacia.tilemap3d.paint";
 /// A double of the 3D renderer's world transform: the editor app links the
 /// real one from that package's editor, which the host does not depend on.
 /// It composes with the runtime's transform math, as the real one does.
-#[linkme::distributed_slice(WORLD_TRANSFORMS_3D)]
-static WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
+const WORLD_TRANSFORM_3D: WorldTransform3DProvider = WorldTransform3DProvider {
     package: "acacia-rendering3d",
     compose: compose_3d,
 };
@@ -96,6 +95,7 @@ impl TileTools {
     }
 
     fn configured(existing_data: bool, tilemap_enabled: bool) -> Self {
+        crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
         let project = directory.path().join("project");
@@ -627,3 +627,7 @@ mod creation;
 
 #[path = "tool/tileset_from_model.rs"]
 mod tileset_from_model;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(WORLD_TRANSFORM_3D);
+}

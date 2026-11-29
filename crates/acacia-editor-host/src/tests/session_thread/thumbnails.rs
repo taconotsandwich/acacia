@@ -12,6 +12,7 @@ fn declared_tool_icon(
     tool: acacia_editor::state::ToolEntry,
     path: &str,
 ) -> [Arc<image::RgbaImage>; 2] {
+    crate::initialize_editor_registry();
     let project = root.display().to_string();
     let mut editor = acacia_editor::state::EditorState::default();
     editor.set_project("Icons", &project, "Loaded");
@@ -69,6 +70,7 @@ fn embedded_tool_icons_decode_from_the_editor_binary() {
 /// 100) and `second` (blue), its project path and their ids. It ticks, so it
 /// makes the thumbnails it is asked for.
 fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2]) {
+    crate::initialize_editor_registry();
     let root = temp.path().join("thumbnails");
     let recents = temp.path().join("recent-projects.toml");
     EditorSession::create_project(&root, None).unwrap();
@@ -255,6 +257,7 @@ fn thumbnails_answer_while_the_session_thread_is_busy() {
 /// decoded from its file, at its own size.
 #[test]
 fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("preview");
     EditorSession::create_project(&root, None).unwrap();

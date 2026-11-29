@@ -4,6 +4,7 @@ use acacia_editor::state::EditorState;
 use std::path::PathBuf;
 
 fn dirty_session() -> EditorSession {
+    crate::initialize_editor_registry();
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
     state.create_node();
@@ -113,6 +114,7 @@ fn world_open_argument_rejects_a_pick_outside_the_project() {
 
 #[test]
 fn saving_persists_the_world_before_close_and_clean_quit_needs_no_prompt() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
     let project = temp.path().join("workflow");
@@ -216,6 +218,7 @@ fn unsaved_preview_is_asked_about_first_and_cancel_changes_nothing() {
 
 #[test]
 fn failed_preview_apply_stops_the_intent() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     let unsaved = open_draft(&mut session, true);
     let mut workflow = DocumentWorkflow::default();
@@ -250,6 +253,7 @@ fn applied_preview_stays_open_and_hands_over_to_the_worlds_own_prompt() {
 
 #[test]
 fn discarded_preview_closes_and_each_unsaved_preview_gets_its_own_answer() {
+    crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     let first = open_draft(&mut session, false);
     let second = open_draft(&mut session, false);

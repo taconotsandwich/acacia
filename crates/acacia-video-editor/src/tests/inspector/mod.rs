@@ -1,4 +1,4 @@
-use acacia_editor::package::ASSET_KINDS;
+use acacia_editor::package::AssetKindProvider;
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
@@ -25,7 +25,9 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
     std::fs::create_dir_all(&source_dir).unwrap();
     std::fs::write(source_dir.join("clip.gif"), tiny_gif_bytes()).unwrap();
 
-    let provider = ASSET_KINDS
+    crate::initialize_editor_registry();
+    let provider = acacia_editor_protocol::editor_registry()
+        .entries::<AssetKindProvider>()
         .iter()
         .find(|provider| provider.package == "acacia-video")
         .expect("the video asset kind");

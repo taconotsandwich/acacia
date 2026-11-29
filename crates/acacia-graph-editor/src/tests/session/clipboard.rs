@@ -4,6 +4,7 @@ use crate::session::GraphEditing;
 /// Three unconnected test-domain nodes, exposing their element ids in the
 /// order they were authored, for set-selection coverage.
 fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorSession, Vec<GraphElementId>) {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();

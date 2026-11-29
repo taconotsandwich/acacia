@@ -41,6 +41,7 @@ fn stats_editor(
     SessionThread,
     acacia_core::Entity,
 ) {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),

@@ -23,6 +23,7 @@ struct Fixture {
 /// A saved animation graph with a chain and a node the panel does not edit,
 /// open in the editor with the chain selected.
 fn fixture() -> Fixture {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap().join("ik");
     let (mut session, _) = EditorSession::create_project(&root, None).unwrap();

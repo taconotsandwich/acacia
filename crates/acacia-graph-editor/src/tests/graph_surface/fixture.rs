@@ -15,6 +15,7 @@ pub(crate) fn open_graph_pan_fixture(
     acacia_graph::NodeId,
     acacia_graph::NodeId,
 ) {
+    crate::initialize_editor_registry();
     use acacia_graph::{
         GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId, PortCapacity,
         PortDirection, PortId, descriptor,

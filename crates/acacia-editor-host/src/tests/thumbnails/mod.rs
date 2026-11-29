@@ -80,8 +80,7 @@ fn placeholder_is_square_for_any_kind() {
 
 /// A package decoder standing in for one this crate does not link: it claims
 /// its own kind and decodes any file it finds into a wide stripe.
-#[linkme::distributed_slice(acacia_editor::package::THUMBNAIL_DECODERS)]
-static STRIPES: acacia_editor::package::ThumbnailDecoder =
+const STRIPES: acacia_editor::package::ThumbnailDecoder =
     acacia_editor::package::ThumbnailDecoder {
         package: "acacia-thumbnail-test",
         claims: |kind, _path| kind == "acacia.test.stripe",
@@ -202,4 +201,8 @@ fn clearing_renders_evicts_dependency_stale_model_thumbnails() {
 
 fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> RgbaImage {
     RgbaImage::from_pixel(edge, edge, image::Rgba(rgba))
+}
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(STRIPES);
 }

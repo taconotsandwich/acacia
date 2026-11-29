@@ -118,6 +118,7 @@ impl Fixture {
 
     /// A project with `sample` opted in, opened in `services`.
     fn project(&self) -> (PathBuf, Rc<EditorServices>) {
+        crate::initialize_editor_registry();
         let project = self.directory.path().join("project");
         std::fs::create_dir_all(project.join("plugins/sample")).unwrap();
         std::fs::write(

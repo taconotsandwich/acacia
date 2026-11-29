@@ -14,6 +14,7 @@ fn exchange(stream: &mut UnixStream, request: EditorHostRequest) -> EditorHostRe
 
 #[test]
 fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("editor.sock");
     let thread = SessionThread::spawn(EditorSession::new).unwrap();
@@ -42,6 +43,7 @@ fn the_socket_changes_the_running_session_and_cleans_up_on_drop() {
 
 #[test]
 fn a_cancelled_queued_request_does_not_mutate_the_session() {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn(EditorSession::new).unwrap();
     let handle = thread.handle();
     let (started, running) = mpsc::channel();
@@ -80,6 +82,7 @@ fn a_cancelled_queued_request_does_not_mutate_the_session() {
 
 #[test]
 fn a_query_over_the_socket_answers_while_the_session_thread_is_busy() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("editor.sock");
     let thread = SessionThread::spawn(EditorSession::new).unwrap();

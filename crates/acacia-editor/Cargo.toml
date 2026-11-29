@@ -19,7 +19,6 @@ import-worker-fixtures = ["acacia-import/import-worker-fixtures"]
 test-support = ["dep:tempfile"]
 
 [dependencies]
-linkme.workspace = true
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }

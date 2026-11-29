@@ -65,6 +65,7 @@ fn palette_editor() -> (
     SessionThread,
     acacia_core::Entity,
 ) {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let build = tempfile::tempdir().unwrap();
     let assembly = build_fixture_assembly(
