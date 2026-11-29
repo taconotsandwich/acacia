@@ -3,6 +3,7 @@ use acacia_editor::state::{AssetEntry, EditorState, SkeletonBoneView, SkeletonIn
 
 #[test]
 fn a_skeleton_opens_a_provider_unless_the_world_view_draws_3d() {
+    crate::initialize_editor_registry();
     use acacia_editor::presentation::preview::provider::{
         AssetPreviewProvider, asset_preview_provider_for,
     };

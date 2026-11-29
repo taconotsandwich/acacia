@@ -8,7 +8,7 @@ use super::*;
 
 #[test]
 fn the_cursor_is_the_one_the_game_asks_its_window_for() {
-    let mut backend = RuntimePlayBackend::new(&[]);
+    let mut backend = backend();
     assert_eq!(
         backend.cursor(),
         PlayCursor::default(),
@@ -57,7 +57,7 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
         lock: PlayCursorLock::Locked,
         ..PlayCursor::FREE
     };
-    let mut backend = RuntimePlayBackend::new(&[]);
+    let mut backend = backend();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
     lock(&mut backend);
     backend.step(1).unwrap();
@@ -96,7 +96,7 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
 /// show.
 #[test]
 fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
-    let mut backend = RuntimePlayBackend::new(&[]);
+    let mut backend = backend();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
     let ask = |backend: &mut RuntimePlayBackend, icon: WindowCursorIcon| {
         let world = backend.play_session_mut().unwrap().world_mut();
@@ -165,7 +165,7 @@ fn reload(backend: &mut RuntimePlayBackend, managed_reload: ManagedReload) -> Pl
 /// what they ask for as they start.
 #[test]
 fn a_script_reload_starts_the_game_cursor_over() {
-    let mut backend = RuntimePlayBackend::new(&[]);
+    let mut backend = backend();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
     backend
         .play_session_mut()

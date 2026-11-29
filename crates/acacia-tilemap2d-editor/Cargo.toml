@@ -36,7 +36,6 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 glam = { workspace = true, optional = true }
-linkme.workspace = true
 
 [lints]
 workspace = true

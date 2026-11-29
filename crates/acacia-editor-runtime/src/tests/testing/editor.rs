@@ -6,6 +6,7 @@ use serde_json::json;
 use super::*;
 
 fn project() -> tempfile::TempDir {
+    crate::initialize_editor_registry();
     let root = tempfile::tempdir().unwrap();
     std::fs::write(
         root.path().join("acacia.toml"),

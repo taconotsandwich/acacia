@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, Region, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
 
-use acacia_audio_session_editor::document::{DOCUMENT_CHECKS, Diagnostic};
+use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck};
 
 use super::super::sequence::{
     CLIPS, EVENTS, ITEM_CROSSFADE, LOOP_COUNT, MODE_CONTINUOUS, MODE_OFF, MODE_STEP, apply_click,
@@ -134,7 +134,9 @@ fn a_nested_event_takes_its_turn_after_the_clips() {
 
 /// Why the checks a save runs refuse `text`. A save writes nothing when there is any.
 fn save_refusals(text: &str) -> Vec<String> {
-    DOCUMENT_CHECKS
+    crate::initialize_editor_registry();
+    acacia_editor_protocol::editor_registry()
+        .entries::<DocumentCheck>()
         .iter()
         .filter(|check| check.data_type == EVENT_DATA_TYPE)
         .flat_map(|check| (check.check)(text))

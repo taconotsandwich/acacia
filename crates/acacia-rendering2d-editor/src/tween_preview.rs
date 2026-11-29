@@ -3,15 +3,16 @@
 use acacia_ecs::{Entity, World};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
-use acacia_tweening_editor::tween_preview::bindings::{
-    TWEEN_PREVIEW_ADAPTERS, TweenPreviewAdapter,
-};
+use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
 
-#[linkme::distributed_slice(TWEEN_PREVIEW_ADAPTERS)]
-static CAMERA2D: TweenPreviewAdapter = TweenPreviewAdapter {
+const CAMERA2D: TweenPreviewAdapter = TweenPreviewAdapter {
     package: "acacia-rendering2d",
     bind,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(CAMERA2D);
+}
 
 fn bind(
     _world: &World,

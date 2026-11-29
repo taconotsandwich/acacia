@@ -243,6 +243,7 @@ impl Spatial {
         mut session: EditorSession,
         prepare: impl FnOnce(&mut EditorSession),
     ) -> Self {
+        crate::initialize_editor_registry();
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
         prepare(&mut session);

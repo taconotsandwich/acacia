@@ -42,6 +42,8 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     editor_capture::register(_registry);
     #[cfg(feature = "runtime")]
     imported_assets::register(_registry);
+    #[cfg(feature = "tweening")]
+    tween_preview::register(_registry);
     #[cfg(feature = "host")]
     lighting_bakes::schema::register(_registry);
     #[cfg(feature = "host")]

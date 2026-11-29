@@ -138,5 +138,6 @@ mod workload;
 #[test]
 fn a_stalled_game_keeps_the_live_line_and_stop_state() {
     let _turn = managed_session_turn();
+    crate::initialize_editor_registry();
     workload::check();
 }

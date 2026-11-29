@@ -4,15 +4,16 @@ use acacia_audio::{AudioState, VoiceState};
 use acacia_ecs::{Entity, World};
 use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
-use acacia_tweening_editor::tween_preview::bindings::{
-    TWEEN_PREVIEW_ADAPTERS, TweenPreviewAdapter,
-};
+use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
 
-#[linkme::distributed_slice(TWEEN_PREVIEW_ADAPTERS)]
-static AUDIO: TweenPreviewAdapter = TweenPreviewAdapter {
+const AUDIO: TweenPreviewAdapter = TweenPreviewAdapter {
     package: "acacia-audio",
     bind,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(AUDIO);
+}
 
 fn bind(
     world: &World,

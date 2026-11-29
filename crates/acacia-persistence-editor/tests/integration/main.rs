@@ -4,8 +4,18 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_persistence_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}
+
 #[test]
 fn enter_rejects_invalid_persistence_fields_and_scope() {
+    initialize_editor_registry();
     for (path, contents, expected) in [
         (
             "settings/player/persistence.acaciadata",

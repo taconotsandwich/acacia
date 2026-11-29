@@ -5,6 +5,7 @@ use acacia_paths::AcaciaPaths;
 
 #[test]
 fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
     std::fs::create_dir_all(&project).unwrap();

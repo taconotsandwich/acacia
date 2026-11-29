@@ -52,7 +52,6 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
 glam = { workspace = true, optional = true }
-linkme.workspace = true
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }

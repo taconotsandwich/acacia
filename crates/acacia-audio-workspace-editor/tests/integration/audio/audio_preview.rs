@@ -52,6 +52,7 @@ struct Previews {
 
 impl Previews {
     fn open(output: PreviewOutput) -> Self {
+        crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         let root = project.path();
         write_documents(root);

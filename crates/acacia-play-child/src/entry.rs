@@ -75,7 +75,7 @@ where
     finish(execute(args, || serve_stdio(backend)))
 }
 
-fn initialize_editor_registry() {
+pub(crate) fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
         let mut registry = acacia_editor_protocol::EditorRegistry::default();

@@ -4,6 +4,7 @@ use super::LightingBakeProfile;
 
 #[test]
 fn a_new_bake_profile_starts_at_the_runtime_defaults() {
+    crate::initialize_editor_registry();
     let profile = LightingBakeProfile::default();
 
     let schema = builtin_engine_data_schema("Acacia.Engine.LightingBakeProfile")

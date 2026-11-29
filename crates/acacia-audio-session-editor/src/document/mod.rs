@@ -16,16 +16,19 @@ mod source_panel;
 mod stage;
 
 pub use check::{
-    DOCUMENT_CHECKS, Diagnostic, DocumentCheck, MIXER_SETTINGS_PATH, Severity,
-    asset_reference_diagnostics, bus_reference_diagnostics, parse_document, parse_valid,
-    project_bus_names,
+    Diagnostic, DocumentCheck, MIXER_SETTINGS_PATH, Severity, asset_reference_diagnostics,
+    bus_reference_diagnostics, parse_document, parse_valid, project_bus_names,
 };
 pub use check::{checked_path, project_buses};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};
 pub use host::{FieldEdit, UndoGroup};
-pub use panel::{AUDIO_PANELS, AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
+pub use panel::{AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
 pub use session::{DocumentSession, DocumentSource, SyncOutcome, create_asset};
 pub use stage::{document_table, merge_document};
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    source_panel::register(registry);
+}
 
 #[cfg(test)]
 #[path = "../tests/document.rs"]

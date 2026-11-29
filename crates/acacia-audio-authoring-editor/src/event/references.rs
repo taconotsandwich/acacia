@@ -7,15 +7,31 @@ use acacia_audio::AudioEventDefinition;
 
 use acacia_audio_session_editor::document::host::{self, AssetInfo};
 use acacia_audio_session_editor::document::{
-    Diagnostic, DocumentSession, checked_path, parse_document,
+    Diagnostic, DocumentCheck, DocumentSession, checked_path, parse_document,
 };
-use acacia_audio_session_editor::document_check;
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
-document_check!(EVENT_DATA_TYPE, check_nesting);
-document_check!(EVENT_DATA_TYPE, check_child_overrides);
-document_check!(EVENT_DATA_TYPE, check_event_targets);
+const NESTING_CHECK: DocumentCheck = DocumentCheck {
+    data_type: EVENT_DATA_TYPE,
+    check: check_nesting,
+};
+
+const CHILD_OVERRIDES_CHECK: DocumentCheck = DocumentCheck {
+    data_type: EVENT_DATA_TYPE,
+    check: check_child_overrides,
+};
+
+const EVENT_TARGETS_CHECK: DocumentCheck = DocumentCheck {
+    data_type: EVENT_DATA_TYPE,
+    check: check_event_targets,
+};
+
+pub(crate) fn register_document_checks(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(NESTING_CHECK);
+    registry.add(CHILD_OVERRIDES_CHECK);
+    registry.add(EVENT_TARGETS_CHECK);
+}
 
 /// What the event nests, by the definition's own rule, which import holds it
 /// to as well.

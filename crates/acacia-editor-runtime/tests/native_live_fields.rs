@@ -4,6 +4,15 @@ use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
 use acacia_script_rs::{Awake, ScriptCtx, Start, Update, script};
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(
+            acacia_editor_protocol::EditorRegistry::default(),
+        );
+    });
+}
+
 #[script]
 #[derive(Clone, Default)]
 struct Viewport {
@@ -46,6 +55,7 @@ fn native_scene_runs_awake_start_and_first_update_after_loading() {
 }
 
 fn fixture() -> (tempfile::TempDir, NodeFile, RuntimePlayBackend) {
+    initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(project.path().join("acacia.toml"),
         "[project]\nname = \"native-fields\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-rs\"]\n[build]\nstartup_world = \"scene.acacia\"\n").unwrap();

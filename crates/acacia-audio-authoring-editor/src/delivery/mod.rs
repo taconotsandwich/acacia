@@ -8,6 +8,14 @@ mod output;
 
 pub use banks::AudioBanksWindow;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    conversion::register_audio_panel(registry);
+    dialogue::register_audio_panel(registry);
+    language::register_audio_panel(registry);
+    language::register_document_check(registry);
+    output::register_audio_panel(registry);
+}
+
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 

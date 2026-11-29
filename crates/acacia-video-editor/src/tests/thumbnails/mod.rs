@@ -34,6 +34,7 @@ fn poster_gif() -> Vec<u8> {
 
 #[test]
 fn decodes_a_video_poster_frame_at_full_size() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let source = project.path().join("intro.gif");
     std::fs::write(&source, poster_gif()).unwrap();

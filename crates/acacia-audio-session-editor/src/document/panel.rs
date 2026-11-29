@@ -63,10 +63,6 @@ pub struct PanelRegistration {
     pub make: fn() -> Box<dyn AudioPanel>,
 }
 
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
-pub static AUDIO_PANELS: [PanelRegistration] = [..];
-
 /// Register a panel. `make` builds one, as a `fn() -> Box<dyn AudioPanel>`:
 ///
 /// ```ignore
@@ -84,18 +80,21 @@ pub static AUDIO_PANELS: [PanelRegistration] = [..];
 #[macro_export]
 macro_rules! audio_panel {
     ($($field:ident: $value:expr),+ $(,)?) => {
-        const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice($crate::document::AUDIO_PANELS)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
-            static PANEL: $crate::document::PanelRegistration =
-                $crate::document::PanelRegistration { $($field: $value),+ };
-        };
+        const AUDIO_PANEL: $crate::document::PanelRegistration =
+            $crate::document::PanelRegistration { $($field: $value),+ };
+
+        pub(crate) fn register_audio_panel(
+            registry: &mut acacia_editor_protocol::EditorRegistry,
+        ) {
+            registry.add(AUDIO_PANEL);
+        }
     };
 }
 
 /// The panels of `data_type`, the one a document opens with first.
 pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {
-    let mut panels: Vec<_> = AUDIO_PANELS
+    let mut panels: Vec<_> = acacia_editor_protocol::editor_registry()
+        .entries::<PanelRegistration>()
         .iter()
         .filter(|panel| panel.data_type == data_type)
         .collect();

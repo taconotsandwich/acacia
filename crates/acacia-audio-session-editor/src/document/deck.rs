@@ -13,7 +13,7 @@ use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, 
 use acacia_editor_rs::{UiPresentation, WindowHandle};
 
 use super::check::Diagnostic;
-use super::panel::{AUDIO_PANELS, AudioPanel, PanelHost, PanelRegistration, panels_for};
+use super::panel::{AudioPanel, PanelHost, PanelRegistration, panels_for};
 use super::session::{DocumentSession, SyncOutcome};
 
 const TITLE: &str = "audio-doc-title";
@@ -92,7 +92,8 @@ impl DocumentDeck {
             }
             Ok(())
         })?;
-        let actions: BTreeSet<&str> = AUDIO_PANELS
+        let actions: BTreeSet<&str> = acacia_editor_protocol::editor_registry()
+            .entries::<PanelRegistration>()
             .iter()
             .flat_map(|panel| panel.actions.iter().copied())
             .collect();

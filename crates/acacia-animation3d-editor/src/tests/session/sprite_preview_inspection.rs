@@ -37,6 +37,7 @@ fn new_clip(session: &mut EditorSession) -> AssetId {
 
 /// A project that can enter Play, holding a clip, selected.
 fn project() -> (tempfile::TempDir, EditorSession, AssetId) {
+    crate::initialize_editor_registry();
     let (temp, mut session) = play_session(FixtureBackend::default());
     enable_test_engine_package(&temp.path().join("play-project"), "acacia-animation2d");
     session.reload_packages().unwrap();

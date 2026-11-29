@@ -8,6 +8,7 @@ fn instrument(text: &str) -> Instrument {
 
 #[test]
 fn the_note_names_the_event_panel_that_edits_each_read_only_instrument() {
+    crate::initialize_editor_registry();
     let titles: Vec<_> = panels_for(EVENT_DATA_TYPE)
         .iter()
         .map(|panel| panel.title)

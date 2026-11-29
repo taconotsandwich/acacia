@@ -21,6 +21,7 @@ const DOCUMENT: &str = "package://acacia-audio/audio.html";
 /// An editor that runs its linked package editors, on a project that enables
 /// `packages`, with its extensions loaded.
 fn audio_editor(packages: &str) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+    crate::initialize_editor_registry();
     let _managed_editor = managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(

@@ -100,7 +100,6 @@ acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 criterion = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
-linkme.workspace = true
 toml = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 

@@ -10,3 +10,15 @@ mod world_view;
 pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     world_view::register(registry);
 }
+
+#[cfg(test)]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_rendering_editor::register(&mut registry);
+        acacia_rendering3d_editor::register(&mut registry);
+        register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

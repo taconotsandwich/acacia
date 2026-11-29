@@ -18,6 +18,16 @@ use acacia_audio::AudioEventDefinition;
 
 use acacia_audio_session_editor::document::DocumentSession;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    automation::register_audio_panel(registry);
+    automation::register_document_check(registry);
+    concurrency::register_audio_panel(registry);
+    concurrency::register_document_check(registry);
+    modulators::register_audio_panel(registry);
+    modulators::register_document_check(registry);
+    parameters::register_audio_panel(registry);
+}
+
 /// Change the event and save it as one undo step, returning whether it saved.
 fn write_event(
     document: &mut DocumentSession,

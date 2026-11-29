@@ -28,10 +28,6 @@ type Bind = fn(
     Entity,
 ) -> Option<Result<(), TweenError>>;
 
-/// The preview target bindings of each linked package editor.
-#[linkme::distributed_slice]
-pub static TWEEN_PREVIEW_ADAPTERS: [TweenPreviewAdapter];
-
 pub fn resolve_bindings(
     world: &World,
     descriptions: &[TweenPreviewBinding],
@@ -161,7 +157,8 @@ fn bind(
                 _ => return Err(TweenError::TypeMismatch),
             }
         }
-        target => TWEEN_PREVIEW_ADAPTERS
+        target => acacia_editor_protocol::editor_registry()
+            .entries::<TweenPreviewAdapter>()
             .iter()
             .find_map(|adapter| (adapter.bind)(world, bindings, &binding.name, target, entity))
             .unwrap_or(Err(TweenError::MissingBinding))?,

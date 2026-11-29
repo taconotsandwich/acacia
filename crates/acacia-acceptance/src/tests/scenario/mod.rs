@@ -149,6 +149,7 @@ fn installed_scope_with_metadata(
     fixture_name: &str,
     metadata: ScenarioMetadata,
 ) -> (ScenarioScope, CompletionRecords) {
+    crate::initialize_editor_registry();
     let (plan, recorded) =
         plan_with_completion_from(fixture_name, FixtureSourceKind::Local, metadata);
     let mut scope = ScenarioScope::default();
@@ -159,6 +160,7 @@ fn installed_scope_with_metadata(
 fn installed_constructed_scope_with_metadata(
     metadata: ScenarioMetadata,
 ) -> (ScenarioScope, CompletionRecords) {
+    crate::initialize_editor_registry();
     let (plan, recorded) = plan_with_reviewed_input(metadata, None);
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();

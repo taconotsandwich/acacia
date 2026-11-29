@@ -51,6 +51,7 @@ pub(super) fn preview(session: &EditorSession) -> ClipPreviewSnapshot {
 
 #[test]
 fn play_closes_the_preview_and_it_opens_again_once_play_stops() {
+    crate::initialize_editor_registry();
     let (temp, mut session) = play_session(FixtureBackend::default());
     let project_dir = temp.path().join("play-project");
     let (clip, _) = import_rig(&mut session, &project_dir, "hero");

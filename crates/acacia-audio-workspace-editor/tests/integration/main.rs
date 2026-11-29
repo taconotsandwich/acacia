@@ -16,6 +16,27 @@ use driver::{
 mod support;
 use support::*;
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_editor_ui::register(&mut registry);
+        acacia_audio_workspace_editor::register(&mut registry);
+        acacia_audio_authoring_editor::register(&mut registry);
+        acacia_audio_media_editor::register(&mut registry);
+        acacia_audio_mixer_editor::register(&mut registry);
+        acacia_audio_monitor_editor::register(&mut registry);
+        acacia_audio_session_editor::register(&mut registry);
+        acacia_audio_spatial_editor::register(&mut registry);
+        #[cfg(feature = "graph")]
+        acacia_graph_editor::register(&mut registry);
+        #[cfg(feature = "timeline")]
+        acacia_timeline_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}
+
 #[path = "audio/transport.rs"]
 mod transport;
 

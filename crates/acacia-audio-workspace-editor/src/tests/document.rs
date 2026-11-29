@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 use acacia_audio_session_editor::document::{
-    AUDIO_PANELS, CHROME_ACTIONS, DOCUMENT_CHECKS, panels_for,
+    CHROME_ACTIONS, DocumentCheck, PanelRegistration, panels_for,
 };
 
 /// A panel document's source, from its `package://acacia-audio/` path.
@@ -33,9 +33,11 @@ fn panel_document(package_path: &str) -> String {
 
 #[test]
 fn panels_are_unique_and_every_document_carries_the_chrome_and_its_elements() {
+    crate::initialize_editor_registry();
+    let panels = acacia_editor_protocol::editor_registry().entries::<PanelRegistration>();
     let mut ids = HashSet::new();
-    assert!(!AUDIO_PANELS.is_empty());
-    for panel in AUDIO_PANELS.iter() {
+    assert!(!panels.is_empty());
+    for panel in panels {
         assert!(
             ids.insert(panel.id),
             "panel '{}' is registered twice",
@@ -63,6 +65,8 @@ fn panels_are_unique_and_every_document_carries_the_chrome_and_its_elements() {
 
 #[test]
 fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
+    crate::initialize_editor_registry();
+    let checks = acacia_editor_protocol::editor_registry().entries::<DocumentCheck>();
     for data_type in [
         EVENT_DATA_TYPE,
         SNAPSHOT_DATA_TYPE,
@@ -75,11 +79,7 @@ fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
         assert!(panels.len() >= 2, "{data_type} has {} panels", panels.len());
         assert_eq!(panels.last().unwrap().title, "Source");
         assert_ne!(panels[0].title, "Source");
-        assert!(
-            DOCUMENT_CHECKS
-                .iter()
-                .any(|check| check.data_type == data_type)
-        );
+        assert!(checks.iter().any(|check| check.data_type == data_type));
     }
     assert!(panels_for("Graph").is_empty());
 }

@@ -3,9 +3,9 @@ mod inspection;
 #[cfg(feature = "world-view")]
 mod world_view;
 
-pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "runtime")]
-    inspection::register(registry);
+    inspection::register(_registry);
     #[cfg(feature = "world-view")]
-    world_view::register(registry);
+    world_view::register(_registry);
 }
