@@ -4,3 +4,8 @@
 
 mod assets;
 mod stages;
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    assets::register(registry);
+    stages::register(registry);
+}

@@ -431,8 +431,7 @@ impl WorldView for TestWorldView {
 }
 
 #[cfg(test)]
-#[linkme::distributed_slice(crate::world_view::factory::WORLD_VIEW_FACTORIES)]
-static TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
+const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
     crate::world_view::factory::WorldViewFactory {
         package: "acacia-editor",
         headless: |width, height| Box::new(TestWorldView::new(width, height)),
@@ -440,3 +439,8 @@ static TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory =
         app: authoring_app,
         compile_renderer: |_| Ok(None),
     };
+
+#[cfg(test)]
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TEST_WORLD_VIEW);
+}

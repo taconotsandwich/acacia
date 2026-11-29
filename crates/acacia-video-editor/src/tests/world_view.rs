@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn editor_viewport_installs_video_ui() {
     let mut app = App::new();
-    (VIDEO_APP.apply)(&mut app);
+    (VIDEO_APP.0.apply)(&mut app);
 
     assert!(
         app.world

@@ -18,6 +18,8 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     routes::register(_registry);
     #[cfg(feature = "host")]
     host::register(_registry);
+    #[cfg(feature = "world-view")]
+    world_view::register(_registry);
 }
 
 #[cfg(all(test, feature = "host"))]

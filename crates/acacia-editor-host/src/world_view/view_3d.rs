@@ -115,6 +115,3 @@ pub struct WorldView3dProvider {
     pub package: &'static str,
     pub create: fn(&mut acacia_app::App, Entity, ViewPose, [f32; 4]) -> Box<dyn WorldView3d>,
 }
-
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_3D: [WorldView3dProvider];

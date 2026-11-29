@@ -55,4 +55,17 @@ mod presented_game_view_tests;
 #[path = "tests/render_tick_gpu.rs"]
 mod render_tick_gpu_tests;
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    #[cfg(feature = "host")]
+    viewport_world::register(registry);
+}
+
+#[cfg(all(test, feature = "host"))]
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}

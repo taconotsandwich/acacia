@@ -1,8 +1,6 @@
 use acacia_core::Entity;
 use acacia_editor_host::{
-    presentation::{
-        PRESENTATION_PROVIDERS, PresentationEndpoint, PresentationPayload, PresentationProvider,
-    },
+    presentation::{PresentationEndpoint, PresentationPayload, PresentationProvider},
     session_thread::{
         EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
     },
@@ -13,10 +11,13 @@ use std::{any::Any, rc::Rc};
 #[derive(Default)]
 struct EditorPresentation(UiPresentationProxy);
 
-#[linkme::distributed_slice(PRESENTATION_PROVIDERS)]
-static PRESENTATION: PresentationProvider = PresentationProvider {
+const PRESENTATION: PresentationProvider = PresentationProvider {
     create: || Rc::new(EditorPresentation::default()),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(PRESENTATION);
+}
 
 impl PresentationEndpoint for EditorPresentation {
     fn bind(&self) -> Box<dyn Any> {

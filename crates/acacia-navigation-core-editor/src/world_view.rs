@@ -3,7 +3,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, Res, ResMut};
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_navigation::debug::{DebugArc, DebugPoint, NavDebugDrawBuffer};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
@@ -153,9 +153,12 @@ mod tests;
 
 /// After the 2D and 3D navigation plugins (orders 50 and 51), whose debug
 /// systems fill the buffer this overlay draws.
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static NAVIGATION_APP: WorldViewStage = WorldViewStage {
+const NAVIGATION_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-navigation",
     order: 52,
     apply: add_plugin,
-};
+});
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(NAVIGATION_APP);
+}

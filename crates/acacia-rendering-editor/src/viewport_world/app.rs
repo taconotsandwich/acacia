@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 
 use super::pipeline;
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WorldViewStage};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
@@ -19,6 +19,8 @@ pub fn shared_test_gpu() -> Option<GpuDevice> {
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
+    #[cfg(test)]
+    crate::initialize_editor_registry();
     let mut app = App::new();
     if let Some(gpu) = gpu {
         GpuPlugin::insert_device(&mut app, gpu);
@@ -32,7 +34,10 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     ));
     acacia_editor_host::world_view::stages::apply_world_view_stages(
         &mut app,
-        &acacia_editor_host::world_view::stages::WORLD_VIEW_APP_STAGES,
+        acacia_editor_protocol::editor_registry()
+            .entries::<WorldViewAppStage>()
+            .iter()
+            .map(|stage| &stage.0),
     );
     app
 }
@@ -41,28 +46,36 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
 #[path = "../tests/viewport_world/app/mod.rs"]
 mod tests;
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static LINKED_APP: WorldViewStage = WorldViewStage {
+const LINKED_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-editor",
     order: 10,
     apply: acacia_editor_host::world_view::plugins::add_linked,
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static PIPELINE_APP: WorldViewStage = WorldViewStage {
+const PIPELINE_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-rendering",
     order: 90,
     apply: pipeline::route_editor_viewport_features_through_composite,
-};
+});
 
 fn register_transform(app: &mut App) {
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static TRANSFORM_APP: WorldViewStage = WorldViewStage {
+const TRANSFORM_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-core",
     order: 110,
     apply: register_transform,
-};
+});
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(LINKED_APP);
+    registry.add(PIPELINE_APP);
+    registry.add(TRANSFORM_APP);
+}
+
+#[cfg(test)]
+pub(super) fn register_tests(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    tests::register(registry);
+}

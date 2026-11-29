@@ -57,6 +57,8 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     project::registration::register(_registry);
     #[cfg(feature = "host")]
     session::registration::register(_registry);
+    #[cfg(feature = "world-view")]
+    world_view::register(_registry);
 }
 
 #[cfg(all(test, feature = "host"))]

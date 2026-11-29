@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_editor_host::viewport_contract::game_ui_hooks;
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
-    WorldViewGuidePainter, WorldViewInfo, WorldViewScreenPreview,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter,
+    WorldViewInfo, WorldViewScreenPreview,
 };
 
 const HIGHLIGHT_THICKNESS: f32 = 2.0;
@@ -74,12 +74,15 @@ impl WorldViewExtension for UiSelectionHighlight {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-ui",
     order: 10,
     create: || Box::<UiSelectionHighlight>::default(),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(UI_SELECTION);
+}
 
 fn accent_rgba_f32(rgba: [u8; 4]) -> [f32; 4] {
     [

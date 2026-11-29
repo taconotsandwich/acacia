@@ -225,12 +225,11 @@ pub struct GameUiHooks {
     pub highlight: fn(&mut acacia_ecs::World, Option<[f32; 4]>, [f32; 4], f32),
 }
 
-#[linkme::distributed_slice]
-pub static GAME_UI_HOOKS: [GameUiHooks];
-
 /// The linked game-UI hooks.
 pub fn game_ui_hooks() -> Option<&'static GameUiHooks> {
-    GAME_UI_HOOKS.first()
+    acacia_editor_protocol::editor_registry()
+        .entries::<GameUiHooks>()
+        .first()
 }
 
 /// The world-space canvases of `world` under `policy`, none without linked

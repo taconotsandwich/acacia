@@ -149,4 +149,7 @@ fn initialize_editor_registry() {
     });
 }
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
+pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    editor_ui_documents::register(registry);
+    presentation::register(registry);
+}

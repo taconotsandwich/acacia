@@ -11,6 +11,13 @@ mod ui_hit_test;
 mod ui_selection_highlight;
 mod world_loading;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    assets::register(registry);
+    game_ui_hooks::register(registry);
+    stages::register(registry);
+    ui_selection_highlight::register(registry);
+}
+
 #[cfg(test)]
 #[path = "tests/world_view/mod.rs"]
 mod tests;

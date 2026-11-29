@@ -15,6 +15,12 @@ mod stages;
 mod stats;
 mod view;
 
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    stages::register(registry);
+    stats::register(registry);
+    view::register(registry);
+}
+
 use acacia_core::Entity;
 
 /// The editor overlays the 3D view draws: the gizmo's axis bars and tips

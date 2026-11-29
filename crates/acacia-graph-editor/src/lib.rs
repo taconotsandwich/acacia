@@ -76,6 +76,8 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     host::register(_registry);
     #[cfg(feature = "host")]
     session::registration::register(_registry);
+    #[cfg(feature = "host")]
+    extension_hooks::register(_registry);
 }
 
 #[cfg(all(test, feature = "host"))]

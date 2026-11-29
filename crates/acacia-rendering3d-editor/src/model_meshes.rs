@@ -3,7 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_editor_host::model_meshes::{MODEL_MESH_READERS, ModelMesh, ModelMeshReader};
+use acacia_editor_host::model_meshes::{ModelMesh, ModelMeshReader};
 use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 
 fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str> {
@@ -24,11 +24,14 @@ fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str
     }))
 }
 
-#[linkme::distributed_slice(MODEL_MESH_READERS)]
-static MODEL_MESHES: ModelMeshReader = ModelMeshReader {
+const MODEL_MESHES: ModelMeshReader = ModelMeshReader {
     package: "acacia-rendering3d",
     read,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(MODEL_MESHES);
+}
 
 #[cfg(test)]
 #[path = "tests/model_meshes.rs"]

@@ -630,4 +630,5 @@ mod tileset_from_model;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(WORLD_TRANSFORM_3D);
+    tileset_from_model::register(registry);
 }

@@ -262,7 +262,8 @@ impl EditorServices {
             .into_iter()
             .filter_map(|provider| self.rust_editor(provider))
             .collect();
-        let failures: Vec<_> = crate::extension_hooks::EDITOR_EXTENSION_HOOKS
+        let failures: Vec<_> = acacia_editor_protocol::editor_registry()
+            .entries::<crate::extension_hooks::EditorExtensionHooks>()
             .iter()
             .flat_map(|hooks| {
                 (hooks.install)(

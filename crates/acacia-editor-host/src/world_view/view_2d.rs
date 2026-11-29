@@ -78,6 +78,3 @@ pub struct WorldView2dProvider {
     pub package: &'static str,
     pub create: fn(&mut acacia_app::App, [f32; 4]) -> Box<dyn WorldView2d>,
 }
-
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_2D: [WorldView2dProvider];

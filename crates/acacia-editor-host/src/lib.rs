@@ -76,6 +76,7 @@ fn initialize_editor_registry() {
         session_thread::tests::frames::files::register(&mut registry);
         thumbnails::tests::register(&mut registry);
         render_coordinator::timeline::tests::register(&mut registry);
+        test_support::world_view::register(&mut registry);
         acacia_editor_protocol::install_editor_registry(registry);
     });
 }

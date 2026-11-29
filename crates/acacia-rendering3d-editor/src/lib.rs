@@ -42,6 +42,14 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     primitive_meshes::register(_registry);
     #[cfg(feature = "host")]
     world_transform_3d::register(_registry);
+    #[cfg(feature = "host")]
+    lighting_bakes::register(_registry);
+    #[cfg(feature = "host")]
+    model_meshes::register(_registry);
+    #[cfg(feature = "host")]
+    model_thumbnails::register(_registry);
+    #[cfg(feature = "world-view")]
+    world_view::register(_registry);
 }
 
 #[cfg(all(test, feature = "host"))]

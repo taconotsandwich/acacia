@@ -4,8 +4,7 @@
 use acacia_app::App;
 use acacia_ecs::World;
 use acacia_editor_host::world_view::stages::{
-    WORLD_VIEW_APP_STAGES, WORLD_VIEW_RENDERER_STAGES, WORLD_VIEW_STAGES, WorldViewRendererStage,
-    WorldViewStage,
+    WorldViewAppStage, WorldViewRendererStage, WorldViewStage,
 };
 use acacia_render::config::{PipelineConfig, RenderFeatureConstructorRegistry};
 use acacia_render::{CameraRenderers, CameraSourceKind, RenderPipeline};
@@ -39,26 +38,23 @@ fn finish_scene_renderer(
     acacia_render2d::apply_sort_settings(world, config);
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_APP: WorldViewStage = WorldViewStage {
+const RENDER2D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-rendering2d",
     order: 30,
     apply: |app| {
         app.add_plugin(acacia_render2d::SpritePlugin);
     },
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_PREP: WorldViewStage = WorldViewStage {
+const RENDER2D_PREP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-rendering2d",
     order: 32,
     apply: |app| {
         app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);
     },
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_APP_STAGES)]
-static RENDER2D_CONSTRUCTORS: WorldViewStage = WorldViewStage {
+const RENDER2D_CONSTRUCTORS: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-rendering2d",
     order: 34,
     apply: |app| {
@@ -66,21 +62,27 @@ static RENDER2D_CONSTRUCTORS: WorldViewStage = WorldViewStage {
             RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
         );
     },
-};
+});
 
-#[linkme::distributed_slice(WORLD_VIEW_STAGES)]
-static RENDER2D_FEATURES: WorldViewStage = WorldViewStage {
+const RENDER2D_FEATURES: WorldViewStage = WorldViewStage {
     package: "acacia-rendering2d",
     order: 60,
     apply: add_pipeline_features,
 };
 
-#[linkme::distributed_slice(WORLD_VIEW_RENDERER_STAGES)]
-static RENDER2D_RENDERER: WorldViewRendererStage = WorldViewRendererStage {
+const RENDER2D_RENDERER: WorldViewRendererStage = WorldViewRendererStage {
     package: "acacia-rendering2d",
     prepare: super::composition::prepare_scene_renderer,
     finish: finish_scene_renderer,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(RENDER2D_APP);
+    registry.add(RENDER2D_PREP);
+    registry.add(RENDER2D_CONSTRUCTORS);
+    registry.add(RENDER2D_FEATURES);
+    registry.add(RENDER2D_RENDERER);
+}
 
 #[cfg(test)]
 #[path = "../tests/world_view/stages.rs"]

@@ -3,9 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
-use acacia_editor_host::world_view::view_2d::{
-    ViewBounds, WORLD_VIEW_2D, WorldView2d, WorldView2dProvider,
-};
+use acacia_editor_host::world_view::view_2d::{ViewBounds, WorldView2d, WorldView2dProvider};
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelsPerUnit, SpriteRenderer};
 use glam::{Vec2, Vec3};
@@ -323,8 +321,11 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
     })
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_2D)]
-static EDITOR_2D_VIEW: WorldView2dProvider = WorldView2dProvider {
+const EDITOR_2D_VIEW: WorldView2dProvider = WorldView2dProvider {
     package: "acacia-rendering2d",
     create,
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(EDITOR_2D_VIEW);
+}

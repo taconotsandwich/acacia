@@ -233,7 +233,9 @@ impl EditorServices {
         self.rust_editor.borrow_mut().take();
         self.linked_plugins.borrow_mut().clear();
         if let Ok(mut session) = self.session.try_borrow_mut() {
-            for hooks in crate::extension_hooks::EDITOR_EXTENSION_HOOKS {
+            for hooks in acacia_editor_protocol::editor_registry()
+                .entries::<crate::extension_hooks::EditorExtensionHooks>()
+            {
                 (hooks.reset)(&mut session);
             }
         }

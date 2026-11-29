@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
 use acacia_loader::AssetServer;
 
@@ -47,9 +47,12 @@ fn ui_document_refs(world: &World) -> HashSet<AssetId> {
     documents
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static UI_DOCUMENT_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const UI_DOCUMENT_ASSETS: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-ui",
     order: 30,
     create: || Box::new(UiDocumentAssets),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(UI_DOCUMENT_ASSETS);
+}

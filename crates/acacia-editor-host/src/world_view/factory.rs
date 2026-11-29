@@ -12,25 +12,27 @@ pub struct WorldViewFactory {
     pub compile_renderer: WorldViewRendererCompiler,
 }
 
-#[linkme::distributed_slice]
-pub static WORLD_VIEW_FACTORIES: [WorldViewFactory];
-
 pub fn create_headless_world_view(width: u32, height: u32) -> Box<dyn WorldView> {
-    WORLD_VIEW_FACTORIES.first().map_or_else(
-        || Box::new(UnavailableWorldView::new(width, height)) as Box<dyn WorldView>,
-        |factory| (factory.headless)(width, height),
-    )
+    acacia_editor_protocol::editor_registry()
+        .entries::<WorldViewFactory>()
+        .first()
+        .map_or_else(
+            || Box::new(UnavailableWorldView::new(width, height)) as Box<dyn WorldView>,
+            |factory| (factory.headless)(width, height),
+        )
 }
 
 pub fn create_offscreen_world_views() -> Result<WorldViews, String> {
-    let factory = WORLD_VIEW_FACTORIES
+    let factory = acacia_editor_protocol::editor_registry()
+        .entries::<WorldViewFactory>()
         .first()
         .ok_or(crate::render_coordinator::NO_WORLD_VIEW)?;
     (factory.offscreen)()
 }
 
 pub fn create_world_view_app() -> acacia_app::App {
-    WORLD_VIEW_FACTORIES
+    acacia_editor_protocol::editor_registry()
+        .entries::<WorldViewFactory>()
         .first()
         .map_or_else(acacia_app::App::new, |factory| (factory.app)())
 }
@@ -38,7 +40,10 @@ pub fn create_world_view_app() -> acacia_app::App {
 pub fn compile_world_view_renderer(
     project: &std::path::Path,
 ) -> Result<Option<Box<dyn WorldViewConfiguration>>, String> {
-    match WORLD_VIEW_FACTORIES.first() {
+    match acacia_editor_protocol::editor_registry()
+        .entries::<WorldViewFactory>()
+        .first()
+    {
         Some(factory) => (factory.compile_renderer)(project),
         None => Ok(None),
     }

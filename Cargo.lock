@@ -2183,7 +2183,6 @@ dependencies = [
  "image",
  "insta",
  "libc",
- "linkme",
  "pollster 1.0.1",
  "serde",
  "serde_json",

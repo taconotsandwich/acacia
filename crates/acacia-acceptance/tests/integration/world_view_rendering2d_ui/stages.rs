@@ -1,10 +1,10 @@
-use acacia_editor_host::world_view::stages::{WORLD_VIEW_APP_STAGES, WORLD_VIEW_STAGES};
+use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 
-fn shared_stages(
-    stages: &[acacia_editor_host::world_view::stages::WorldViewStage],
+fn shared_stages<'a>(
+    stages: impl IntoIterator<Item = &'a WorldViewStage>,
 ) -> Vec<(u16, &'static str)> {
     let mut actual = stages
-        .iter()
+        .into_iter()
         .filter(|stage| {
             matches!(
                 stage.package,
@@ -24,6 +24,7 @@ fn shared_stages(
 
 #[test]
 fn app_stages_keep_the_fixed_world_view_bootstrap_order() {
+    crate::initialize_editor_registry();
     let mut expected = vec![(0, "acacia-rendering3d"), (10, "acacia-editor")];
     #[cfg(feature = "acacia-rendering2d")]
     expected.extend([
@@ -36,11 +37,20 @@ fn app_stages_keep_the_fixed_world_view_bootstrap_order() {
         (100, "acacia-ui"),
         (110, "acacia-core"),
     ]);
-    assert_eq!(shared_stages(&WORLD_VIEW_APP_STAGES), expected);
+    assert_eq!(
+        shared_stages(
+            acacia_editor_protocol::editor_registry()
+                .entries::<WorldViewAppStage>()
+                .iter()
+                .map(|stage| &stage.0),
+        ),
+        expected
+    );
 }
 
 #[test]
 fn pipeline_stages_keep_removal_tonemap_world_ui_and_composite_order() {
+    crate::initialize_editor_registry();
     let mut expected = vec![
         (30, "acacia-rendering3d"),
         (40, "acacia-rendering3d"),
@@ -50,5 +60,8 @@ fn pipeline_stages_keep_removal_tonemap_world_ui_and_composite_order() {
     #[cfg(feature = "acacia-rendering2d")]
     expected.push((60, "acacia-rendering2d"));
     expected.sort_unstable();
-    assert_eq!(shared_stages(&WORLD_VIEW_STAGES), expected);
+    assert_eq!(
+        shared_stages(acacia_editor_protocol::editor_registry().entries::<WorldViewStage>(),),
+        expected
+    );
 }

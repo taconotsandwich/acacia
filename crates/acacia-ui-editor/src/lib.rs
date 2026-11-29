@@ -31,6 +31,8 @@ pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     presentation::preview::register(registry);
     #[cfg(all(feature = "host", feature = "world-view"))]
     presentation::viewport::register(registry);
+    #[cfg(feature = "world-view")]
+    world_view::register(registry);
 }
 
 #[cfg(all(test, feature = "host"))]

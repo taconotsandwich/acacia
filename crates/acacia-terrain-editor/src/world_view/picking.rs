@@ -4,8 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, World};
 use acacia_editor_host::world_view::extensions::{
-    WORLD_VIEW_EXTENSIONS, WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
-    WorldViewPickOrder, keep_world_view_hit,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewPickOrder,
+    keep_world_view_hit,
 };
 use acacia_terrain::terrain2d::{ShapeMeshCache, Terrain2D};
 use glam::Vec2;
@@ -79,9 +79,12 @@ impl WorldViewExtension for TerrainPicking {
     }
 }
 
-#[linkme::distributed_slice(WORLD_VIEW_EXTENSIONS)]
-static TERRAIN_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
+const TERRAIN_PICKING: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-terrain2d",
     order: 50,
     create: || Box::new(TerrainPicking),
 };
+
+pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    registry.add(TERRAIN_PICKING);
+}
