@@ -25,8 +25,6 @@ pub const LINKED_PACKAGES: &[&str] = &[
     "acacia-animation2d",
     #[cfg(feature = "acacia-tilemap")]
     "acacia-tilemap",
-    #[cfg(feature = "acacia-import-aseprite")]
-    "acacia-import-aseprite",
     #[cfg(feature = "acacia-lighting2d")]
     "acacia-lighting2d",
     #[cfg(feature = "acacia-post")]

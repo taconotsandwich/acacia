@@ -163,7 +163,6 @@ default = [
     "acacia-rendering2d",
     "acacia-animation2d",
     "acacia-tilemap",
-    "acacia-import-aseprite",
     "acacia-lighting2d",
     "acacia-post",
     "acacia-rendering3d",
@@ -328,13 +327,6 @@ acacia-tilemap = [
     "acacia-editor-shaders?/acacia-tilemap",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
-]
-acacia-import-aseprite = [
-    "acacia-rendering2d",
-    "acacia-tilemap",
-    "acacia-editor-manifest?/editor-package-acacia-import-aseprite",
-    "acacia-import?/acacia-import-aseprite",
-    "acacia-editor-shaders?/acacia-import-aseprite",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",

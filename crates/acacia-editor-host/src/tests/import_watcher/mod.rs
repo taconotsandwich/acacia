@@ -195,7 +195,7 @@ fn importable_external_input_reimports_itself_and_owners() {
 }
 
 #[test]
-fn package_manifest_change_refreshes_aseprite_extensions() {
+fn package_manifest_change_refreshes_gltf_extensions() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     std::fs::create_dir_all(project_dir.path().join("assets")).expect("create assets dir");
     let manifest = project_dir.path().join("acacia.toml");
@@ -214,31 +214,31 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
 
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-aseprite\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
     )
-    .expect("enable Aseprite package");
+    .expect("enable glTF package");
     let change = package_manifest_change(project_dir.path(), &mut observed)
         .expect("read package manifest")
         .expect("package manifest changed");
     assert!(change.packages_changed);
     let extensions =
         reload_importable_extensions(&service).expect("refresh package import extensions");
-    assert!(extensions.contains("ase"));
-    assert!(extensions.contains("aseprite"));
+    assert!(extensions.contains("gltf"));
+    assert!(extensions.contains("glb"));
 
     std::fs::write(
         &manifest,
         "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
-    .expect("disable Aseprite package");
+    .expect("disable glTF package");
     let change = package_manifest_change(project_dir.path(), &mut observed)
         .expect("read package manifest")
         .expect("package manifest changed");
     assert!(change.packages_changed);
     let extensions =
         reload_importable_extensions(&service).expect("refresh package import extensions");
-    assert!(!extensions.contains("ase"));
-    assert!(!extensions.contains("aseprite"));
+    assert!(!extensions.contains("gltf"));
+    assert!(!extensions.contains("glb"));
 }
 
 #[test]

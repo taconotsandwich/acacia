@@ -31,7 +31,7 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     let (mut session, _) =
         EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
     let root_id = session.snapshot().nodes[0].id.clone();
@@ -49,7 +49,7 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 
@@ -83,7 +83,7 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
             .session
             .project_import_service()
             .expect("original import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query importer"),
         "failed package refresh must not install the candidate import service"
     );
@@ -102,7 +102,7 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
     let request = || {
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         )
     };
 
@@ -148,7 +148,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
     let (mut session, _) =
         EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
     session.inject_package_refresh_retirement_fault();
@@ -157,7 +157,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 
@@ -211,7 +211,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
         host.session
             .project_import_service()
             .expect("recovered import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query importer")
     );
 }
@@ -228,7 +228,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     let refresh = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
     assert!(
@@ -318,7 +318,7 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     let (mut session, _) =
         EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
     session.inject_package_refresh_commit_marker_sync_fault();
@@ -328,7 +328,7 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 
@@ -348,7 +348,7 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+            .any(|asset| asset.path == "assets/models/hero.obj")
     );
 
     let retry = host.dispatch(EditorHostRequest::new(
@@ -366,7 +366,7 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
         host.session
             .project_import_service()
             .expect("qualified import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query importer")
     );
 }
@@ -385,14 +385,14 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
             .status,
         EditorCommandStatus::Succeeded
     );
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
     assert!(
         !stale_session
             .project_import_service()
             .expect("original import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query original importer")
     );
     assert!(stale_session.snapshot().component_descriptors.is_empty());
@@ -405,7 +405,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     let refresh = writer_host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
     assert!(
@@ -422,7 +422,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+            .any(|asset| asset.path == "assets/models/hero.obj")
     );
     drop(writer_host);
     assert!(
@@ -468,7 +468,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
             .session
             .project_import_service()
             .expect("reinstalled import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query reinstalled importer")
     );
     let recovered_snapshot = stale_host.session.snapshot();
@@ -476,7 +476,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         recovered_snapshot
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+            .any(|asset| asset.path == "assets/models/hero.obj")
     );
     assert_eq!(
         recovered_snapshot.component_descriptors,
@@ -496,7 +496,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         EditorSession::create_project(&project_dir, None).expect("create project");
     stale_session.set_component_manifest_resolver(package_aware_manifest);
     let stale_snapshot = stale_session.snapshot();
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
 
@@ -508,7 +508,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
     let refresh = writer_host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
     assert!(
@@ -581,7 +581,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
             .session
             .project_import_service()
             .expect("reinstalled import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .expect("query reinstalled importer")
     );
     let recovered_snapshot = stale_host.session.snapshot();
@@ -589,7 +589,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         recovered_snapshot
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+            .any(|asset| asset.path == "assets/models/hero.obj")
     );
     assert_eq!(
         recovered_snapshot.component_descriptors,

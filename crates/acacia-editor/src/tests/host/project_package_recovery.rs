@@ -13,11 +13,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
         .cloned();
     drop(session);
     let refresh = crate::project::PackageManifestRefresh::begin(&project_dir, |original| {
-        engine_packages_manifest_bytes(
-            &project_dir,
-            original,
-            &["acacia-import-aseprite".to_string()],
-        )
+        engine_packages_manifest_bytes(&project_dir, original, &["acacia-import-obj".to_string()])
     })
     .expect("begin WAL");
     refresh.publish_candidate().expect("publish candidate");
@@ -64,8 +60,8 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
         !reopened
             .project_import_service()
             .expect("reopened import service")
-            .has_importer_for_file(Path::new("hero.aseprite"))
-            .expect("query Aseprite importer")
+            .has_importer_for_file(Path::new("hero.obj"))
+            .expect("query OBJ importer")
     );
 }
 
@@ -77,11 +73,7 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     let original_manifest =
         std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
     let refresh = crate::project::PackageManifestRefresh::begin(&project_dir, |original| {
-        engine_packages_manifest_bytes(
-            &project_dir,
-            original,
-            &["acacia-import-aseprite".to_string()],
-        )
+        engine_packages_manifest_bytes(&project_dir, original, &["acacia-import-obj".to_string()])
     })
     .expect("begin WAL");
     refresh.publish_candidate().expect("publish candidate");
@@ -153,7 +145,7 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
     let refresh = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 

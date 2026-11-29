@@ -176,7 +176,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     let project_dir = temp.path().join("package-routes");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.set_component_manifest_resolver(package_aware_manifest);
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, b"package-owned-source").unwrap();
     let original_root = session.snapshot().nodes[0].clone();
@@ -220,9 +220,9 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
             .session
             .project_import_service()
             .unwrap()
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .unwrap(),
-        "the initial core-only service must not expose the optional Aseprite importer"
+        "the initial core-only service must not expose the optional OBJ importer"
     );
 
     let set = host.dispatch(
@@ -231,7 +231,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
             EditorHostValue::List(vec![
                 "acacia-ui".into(),
                 "acacia-rendering2d".into(),
-                "acacia-import-aseprite".into(),
+                "acacia-import-obj".into(),
             ]),
         ),
     );
@@ -239,7 +239,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     let manifest = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
     assert!(manifest.contains(r#""acacia-ui""#));
     assert!(manifest.contains(r#""acacia-rendering2d""#));
-    assert!(manifest.contains(r#""acacia-import-aseprite""#));
+    assert!(manifest.contains(r#""acacia-import-obj""#));
     assert!(!manifest.contains("[plugins]"));
     assert!(
         !acacia_paths::project_cache_dir(&project_dir)
@@ -251,7 +251,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         snapshot
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/sprites/hero.aseprite"),
+            .any(|asset| asset.path == "assets/models/hero.obj"),
         "the committed registry must expose the source owned by the new package"
     );
     assert_eq!(
@@ -269,7 +269,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         host.session
             .project_import_service()
             .unwrap()
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .unwrap(),
         "the committed session service must expose the newly enabled importer"
     );
@@ -290,7 +290,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("package-refresh-rollback");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, b"package-owned-source").unwrap();
     session.set_component_manifest(audio_listener_manifest());
@@ -309,7 +309,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 
@@ -343,7 +343,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
             .session
             .project_import_service()
             .unwrap()
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .unwrap(),
         "a failed refresh must retain the core-only import service"
     );
@@ -355,14 +355,14 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
     let project_dir = temp.path().join("package-disable-rollback");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.set_component_manifest_resolver(package_aware_manifest);
-    let source = project_dir.join("assets/sprites/hero.aseprite");
+    let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, b"package-owned-source").unwrap();
     let mut host = EditorFixture::with_session(session);
     let enabled = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
     assert!(
@@ -395,7 +395,7 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
         host.session
             .project_import_service()
             .unwrap()
-            .has_importer_for_file(Path::new("hero.aseprite"))
+            .has_importer_for_file(Path::new("hero.obj"))
             .unwrap(),
         "a rejected disable must retain the package-enabled service"
     );
@@ -431,7 +431,7 @@ fn host_engine_packages_set_rejects_dirty_asset_state_without_side_effects() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 
@@ -467,7 +467,7 @@ fn host_engine_packages_set_rejects_active_play_without_side_effects() {
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
             "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
+            EditorHostValue::List(vec!["acacia-import-obj".into()]),
         ),
     );
 

@@ -5,7 +5,6 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
     match package {
         "acacia-acceptance"
         | "acacia-api-manifest"
-        | "acacia-aseprite"
         | "acacia-animation-inspection"
         | "acacia-animation2d-import"
         | "acacia-animation3d-import"
