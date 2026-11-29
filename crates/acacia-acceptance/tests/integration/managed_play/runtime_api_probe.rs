@@ -54,6 +54,7 @@ fn copy_scaffold_project(dst: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     copy_dir_all(&fixture, dst);
     managed_project::enable_csharp_scripting(dst);
+    managed_project::enable_packages(dst, &["acacia-input", "acacia-window"]);
 }
 
 fn engine_dir() -> Option<PathBuf> {
@@ -156,7 +157,12 @@ fn runtime_window_input_and_asset_server_apis() {
     }
 
     let world = session.to_node_file().unwrap();
-    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
+    let mut backend = RuntimePlayBackend::new(&[
+        "acacia-rendering3d",
+        "acacia-post",
+        "acacia-input",
+        "acacia-window",
+    ]);
     backend
         .set_viewport(PlayViewport {
             width: 640,

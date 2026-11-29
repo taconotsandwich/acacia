@@ -377,14 +377,15 @@ pub(in crate::project) fn ensure_weaver_dll(
 
 pub(super) fn ensure_editor_engine_dll(
     cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
+    package_defines: Option<&str>,
+) -> Result<PathBuf, EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
     let workspace = workspace_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.exists() {
-        return Ok(());
+        return Err(EditorProjectError::EnginePathsUnavailable);
     }
 
     let dotnet = super::dotnet_sdk()?;
@@ -399,12 +400,26 @@ pub(super) fn ensure_editor_engine_dll(
         .arg("quiet")
         .arg("-p:AcaciaEditor=true")
         .env("PWD", &workspace);
+    let engine_dll = if let Some(defines) = package_defines {
+        let key = acacia_asset::hash_bytes(defines.as_bytes());
+        let artifacts = workspace.join("target/dotnet/packages").join(key.as_str());
+        let output_dir = artifacts.join("engine");
+        command
+            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", defines))
+            .arg("--artifacts-path")
+            .arg(&artifacts)
+            .arg("-o")
+            .arg(&output_dir);
+        output_dir.join("Acacia.Engine.dll")
+    } else {
+        workspace.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll")
+    };
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
 
     if output.status.success() {
-        return Ok(());
+        return Ok(engine_dll);
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
