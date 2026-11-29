@@ -20,25 +20,25 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
     assert_eq!(ATTACH_BATCH_EARLY_COUNT.load(Ordering::SeqCst), 0);
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none()
     );
 
     {
         let table = world
-            .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+            .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
             .unwrap();
         for id in [1, 2] {
             assert!(
                 table
-                    .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
+                    .get(acacia_script_fields::ReferenceId::new(id).unwrap())
                     .is_some()
             );
         }
         for id in [3, 4] {
             assert!(
                 table
-                    .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
+                    .get(acacia_script_fields::ReferenceId::new(id).unwrap())
                     .is_none()
             );
         }
@@ -76,17 +76,17 @@ fn attach_batch_collection_callback_failure_is_not_retried() {
     assert!(result.is_err());
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none()
     );
     {
         let table = world
-            .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+            .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
             .unwrap();
         assert_eq!(table.len(), 2);
         assert!(
             table
-                .get(acacia_scripting_core::ReferenceId::new(3).unwrap())
+                .get(acacia_script_fields::ReferenceId::new(3).unwrap())
                 .is_none()
         );
     }

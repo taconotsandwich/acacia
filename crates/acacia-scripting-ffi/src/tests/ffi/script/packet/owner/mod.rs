@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;

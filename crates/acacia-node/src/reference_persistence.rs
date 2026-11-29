@@ -1,11 +1,11 @@
 use alloc::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
     FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
 };
-use acacia_scripting_core::{
+use acacia_script_fields::{
     ReferenceMark, ReferenceRoleContract, ReferenceRoot, ScriptReferenceTable,
     encode_owner_payload_from_value,
 };

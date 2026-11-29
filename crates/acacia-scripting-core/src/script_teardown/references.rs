@@ -1,18 +1,18 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 
-use crate::ScriptReferenceTable;
 use crate::managed_dispatch::{
     advance_reference_retirement_epoch, dispatch_reference_retirements,
     has_managed_dispatch_callback,
 };
 use crate::script_packet::RetirementIdentity;
 use acacia_ecs::IncludeInactive;
+use acacia_script_fields::ScriptReferenceTable;
 
 pub fn fire_entity_reference_teardown(
     world: &mut World,
     entity: Entity,
-) -> Result<(), crate::reference_table::ReferenceTableError> {
+) -> Result<(), acacia_script_fields::reference_table::ReferenceTableError> {
     let (owner, required) = {
         let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
             return Ok(());
@@ -21,8 +21,9 @@ pub fn fire_entity_reference_teardown(
     };
     require_retirement_dispatcher(world, required);
     if required != 0 {
-        advance_reference_retirement_epoch(world)
-            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+        advance_reference_retirement_epoch(world).map_err(|_| {
+            acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted
+        })?;
     }
     let records = world
         .get_component_mut::<ScriptReferenceTable>(entity)
@@ -48,7 +49,7 @@ pub fn fire_entity_reference_teardown(
 
 pub fn drain_all_reference_handles(
     world: &mut World,
-) -> Result<usize, crate::reference_table::ReferenceTableError> {
+) -> Result<usize, acacia_script_fields::reference_table::ReferenceTableError> {
     let mut planned = Vec::new();
     let mut preflight_error = None;
     world.for_each_component_mut::<ScriptReferenceTable>(IncludeInactive, |entity, table| {
@@ -67,8 +68,9 @@ pub fn drain_all_reference_handles(
     let count = planned.iter().map(|(_, required)| *required).sum();
     require_retirement_dispatcher(world, count);
     if count != 0 {
-        advance_reference_retirement_epoch(world)
-            .map_err(|_| crate::reference_table::ReferenceTableError::RevisionExhausted)?;
+        advance_reference_retirement_epoch(world).map_err(|_| {
+            acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted
+        })?;
     }
 
     let mut batches = Vec::with_capacity(planned.len());
@@ -101,7 +103,9 @@ pub fn discard_all_reference_handles(world: &mut World) -> usize {
     world.for_each_component::<ScriptReferenceTable>(IncludeInactive, |entity, table| {
         let handles = table
             .iter()
-            .filter(|(_, entry)| entry.gc_handle() != crate::script_host::GCHandle(0))
+            .filter(|(_, entry)| {
+                entry.gc_handle() != acacia_script_fields::reference_table::GCHandle(0)
+            })
             .count();
         tables.push((entity, handles));
     });

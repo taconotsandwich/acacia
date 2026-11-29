@@ -167,11 +167,11 @@ pub fn load_node_with_resolver(
     #[cfg(feature = "scripting")]
     let (expanded, metas) = {
         let references = world
-            .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+            .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
             .map(|registry| registry.clone())
             .unwrap_or_default();
         #[cfg(feature = "managed-scripting")]
-        let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        let field_map = world.get_resource::<acacia_script_fields::field_map::FieldMapResource>();
         let schemas = crate::node_instance::ScriptSchemas {
             #[cfg(feature = "managed-scripting")]
             field_map: field_map.as_deref(),

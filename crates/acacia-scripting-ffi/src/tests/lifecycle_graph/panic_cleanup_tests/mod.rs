@@ -8,7 +8,6 @@ use acacia_ecs::{FixedTimestep, Phase, Resource};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_or_defer_controls};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
     PacketStatus, PacketView, ScriptDispatchControl,
@@ -16,6 +15,10 @@ use acacia_scripting_core::script_packet::{
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
     ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap,
+};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
 };
 
 use super::reconcile_managed_lifecycle_graph;

@@ -43,8 +43,8 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     world.insert_resource(script_types);
 
     let entity = world.spawn();
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    acacia_script_fields::PendingScriptFields::register(&mut world);
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         SCRIPT_NAME.to_owned(),
         acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
@@ -65,7 +65,7 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }
@@ -168,8 +168,8 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.Malformed".to_owned(),
         empty_test_authored_fields(),
@@ -185,7 +185,7 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 
@@ -249,8 +249,8 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     install_test_script_dispatch_scope(&mut world);
 
     let entity = world.spawn();
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.ZeroHandle".to_owned(),
         empty_test_authored_fields(),
@@ -266,7 +266,7 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 

@@ -8,12 +8,13 @@ use acacia_ecs::{World, WorldAccess};
 use acacia_scripting_core::script_commands::{CoreCommand, push_command, take_commands};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId,
-};
 use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use std::hint::black_box;
 use std::time::Duration;
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId},
+};
 
 mod script_command_queue_allocation;
 

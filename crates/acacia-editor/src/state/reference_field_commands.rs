@@ -5,11 +5,11 @@ use acacia_api_desc::{FieldDescriptor, FieldType, ReferenceContract};
 use acacia_node::{
     MAX_SERIALIZED_REFERENCE_ID, SerializedReferenceEntry, SerializedReferenceTable,
 };
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind, blob_to_value_table,
     dynamic_binary_to_value, dynamic_value_to_binary,
 };
-use acacia_scripting_core::{
+use acacia_script_fields::{
     ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload, ReferencePayloadRole,
     ReferenceRoleContract, ReferenceRoleReplacement, ReferenceSchema,
     encode_owner_payload_from_value as encode_owner_payload,

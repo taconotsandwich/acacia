@@ -65,7 +65,7 @@ pub struct BuildContext {
     /// Rust-script plugins before node packing. Managed metadata is merged into
     /// a local copy at the pack boundary, so every language uses the same
     /// remapper and duplicate ownership is a hard build error.
-    pub(super) script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry,
+    pub(super) script_reference_fields: acacia_script_fields::ScriptReferenceFieldRegistry,
     /// Explicit `--managed-mode` CLI override for the managed scripting runtime.
     /// Takes precedence over `[scripting].runtime` when set (see
     /// `crate::platform::resolve_requested_runtime`); `None` falls back to the
@@ -245,7 +245,7 @@ impl BuildContext {
             native_plugin_script_manifests: std::collections::HashMap::new(),
             embedded_native_plugins: Vec::new(),
             host_plugins: Vec::new(),
-            script_reference_fields: acacia_scripting_core::ScriptReferenceFieldRegistry::new(),
+            script_reference_fields: acacia_script_fields::ScriptReferenceFieldRegistry::new(),
             managed_mode_override: None,
         })
     }

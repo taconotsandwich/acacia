@@ -12,22 +12,28 @@ use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
     NodeHeader, NodeSettings, SerializeFn, TransformData2D, TransformData3D,
 };
-use acacia_script_cs::field_map::FieldMapResource;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::FieldMapResource;
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
     dynamic_binary_to_value, seal_script_layout_fingerprint,
 };
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
     PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
-use acacia_scripting_core::{
-    FfiEntity, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields, ScriptDispatcher,
-    ScriptSlot, ScriptTypeId, ScriptTypeMap,
-};
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{
+        FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
+        ScriptTypeId, ScriptTypeMap,
+    },
+};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::CallbackMask,
+};
 
 use super::{apply_to_live_world as apply_to_world, canonicalize_file};
 

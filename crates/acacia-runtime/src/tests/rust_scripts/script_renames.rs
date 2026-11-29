@@ -3,8 +3,8 @@
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::WorldAccess;
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{ScriptCtx, ScriptSeams, script};
-use acacia_scripting_core::PendingScriptFields;
 
 #[script(formerly_named("acacia_runtime::OldRenamedMover", "acacia_runtime::OlderRenamedMover"))]
 #[derive(Clone, Default)]

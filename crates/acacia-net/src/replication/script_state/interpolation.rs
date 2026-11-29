@@ -1,5 +1,5 @@
 use super::ScriptState;
-use acacia_scripting_core::field_map::element_fixed_size;
+use acacia_script_fields::field_map::element_fixed_size;
 
 impl ScriptState {
     pub(crate) fn interpolation_sample(&self, owned: bool) -> Result<Vec<u8>, String> {

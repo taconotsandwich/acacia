@@ -14,9 +14,9 @@ use glam::{Quat, Vec3};
 use uuid::Uuid;
 
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 #[cfg(feature = "managed-scripting")]
-use acacia_scripting_core::ScriptReferenceTable;
+use acacia_script_fields::ScriptReferenceTable;
 
 use crate::error::NodeError;
 use crate::file::validate_component_table_metadata;
@@ -109,7 +109,7 @@ fn despawn_entities(world: &mut World, entities: &[Entity]) {
 #[cfg(feature = "managed-scripting")]
 pub fn materialize_node_reference_table(
     node: &NodeData,
-    field_map: &acacia_scripting_core::field_map::FieldMapResource,
+    field_map: &acacia_script_fields::field_map::FieldMapResource,
     registry: &NodeComponentRegistry,
 ) -> Result<Option<ScriptReferenceTable>, NodeError> {
     let table = node
@@ -135,7 +135,7 @@ fn prepare_reference_tables(
     registry: &NodeComponentRegistry,
     nodes: &mut [NodeData],
 ) -> Result<HashMap<Uuid, ScriptReferenceTable>, NodeError> {
-    let field_map = match world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+    let field_map = match world.get_resource::<acacia_script_fields::field_map::FieldMapResource>()
     {
         Some(field_map) => field_map,
         None => {
@@ -291,7 +291,7 @@ fn reject_unclaimed_script_fields(_node: Uuid, _script: &str) -> Result<(), Node
 #[cfg(feature = "scripting")]
 fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<String> {
     let Some(references) =
-        world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+        world.get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
     else {
         return Vec::new();
     };

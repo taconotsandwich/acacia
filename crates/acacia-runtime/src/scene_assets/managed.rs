@@ -1,7 +1,7 @@
 use super::{Value, reference_value};
 use acacia_ecs::World;
 use acacia_node::NodeFile;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
     FieldBlobEntry, FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
     dynamic_binary_to_value,

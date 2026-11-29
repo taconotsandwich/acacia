@@ -21,11 +21,6 @@ impl ScriptTypeId {
     }
 }
 
-/// Opaque handle to a managed object on the C# GC heap.
-#[cfg(feature = "managed-data")]
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct GCHandle(pub u64);
-
 /// Bitmask indicating which lifecycle callbacks a script type overrides.
 /// Used to skip FFI dispatch for callbacks the script doesn't implement.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

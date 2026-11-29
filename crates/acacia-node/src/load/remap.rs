@@ -19,7 +19,7 @@ fn remap_node_ref_fields(
     value: &mut acacia_binary::Value,
     authoring_to_new: &HashMap<Uuid, Uuid>,
 ) -> Result<(), NodeError> {
-    use acacia_scripting_core::ScriptReferenceFieldRegistry;
+    use acacia_script_fields::ScriptReferenceFieldRegistry;
 
     let table = value
         .as_table_mut()

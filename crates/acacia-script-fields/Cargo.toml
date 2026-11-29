@@ -1,0 +1,31 @@
+[package]
+name = "acacia-script-fields"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = ["acacia-api-desc/std", "acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "glam/std"]
+managed-data = ["std", "dep:serde", "dep:serde_json", "dep:thiserror", "dep:uuid"]
+managed = ["managed-data"]
+dimension-2d = ["acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-ecs/dimension-3d"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+xxhash-rust.workspace = true
+
+[dev-dependencies]
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true

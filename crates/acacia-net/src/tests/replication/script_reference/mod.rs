@@ -1,14 +1,17 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
     DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
     FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy,
     seal_field_map_metadata_layout_fingerprints,
 };
-use acacia_scripting_core::{CallbackMask, GCHandle, ScriptTypeId, ScriptTypeMap};
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap},
+};
 
 use super::*;
 use crate::replication::script::discover_script_replication_catalog;

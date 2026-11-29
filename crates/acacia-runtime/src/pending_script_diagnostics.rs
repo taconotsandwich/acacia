@@ -101,9 +101,9 @@ fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<S
 mod managed_policy_tests;
 
 pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
-    let owners = world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>();
+    let owners = world.get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>();
     let mut failures = Vec::new();
-    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(
+    world.for_each_component::<acacia_script_fields::PendingScriptFields>(
         IncludeInactive,
         |entity, pending| {
             let node = world

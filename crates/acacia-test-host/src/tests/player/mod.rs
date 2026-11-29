@@ -172,11 +172,11 @@ impl acacia_script_rs::OnDestroy for CleanupFault {
 
 #[test]
 fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
+    use acacia_script_fields::PendingScriptFields;
     use acacia_script_rs::{
         NativeScriptRegistry, attach_pending_native_scripts, register_script_components,
         run_native_despawn_teardown,
     };
-    use acacia_scripting_core::PendingScriptFields;
     let mut app = acacia_app::App::new();
     let mut registry = NativeScriptRegistry::new();
     registry.register_linked(None).unwrap();

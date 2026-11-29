@@ -2,9 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{ComponentTypeId, DependencyGraph, DependencyGraphError};
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
-use acacia_scripting_core::{
-    ManagedScriptStore, PendingScriptFields, ScriptReferenceTable, ScriptTypeId, ScriptTypeMap,
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId, ScriptTypeMap},
 };
 
 use super::super::schema::ScriptSchemaDigest;
@@ -32,7 +33,7 @@ fn ensure_storage_component<T: 'static>(
 
 pub(super) struct MetadataSnapshot {
     pub(super) scripts: BTreeMap<u64, ScriptMetadata>,
-    pub(super) reference_schema: std::sync::Arc<acacia_scripting_core::ReferenceSchema>,
+    pub(super) reference_schema: std::sync::Arc<acacia_script_fields::ReferenceSchema>,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]

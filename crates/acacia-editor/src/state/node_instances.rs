@@ -9,7 +9,7 @@ use acacia_node::{
     NodeDimension, NodeError, NodeFile, NodeInstanceResolver, TransformData2D, expand_instance,
     normalize_node_data_script_fields, normalize_node_file_script_fields,
 };
-use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
+use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 
 use super::script_field_defaults::rename_former_script_layer_keys;
 use super::{EditorStateError, Node, ScriptBehaviorEntry};

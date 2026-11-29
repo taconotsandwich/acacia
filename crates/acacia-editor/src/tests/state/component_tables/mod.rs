@@ -1,5 +1,5 @@
 use acacia_api_desc::FieldType;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_NODE_REF,
     dynamic_binary_to_value, dynamic_value_to_binary,
 };

@@ -4,8 +4,8 @@ use acacia_project::native_plugins::{
     ResolvedNativePlugin,
     play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
 };
+use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::ScriptManifestJson;
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use super::{
     CliError, cargo_jobs::apply_cargo_build_settings,

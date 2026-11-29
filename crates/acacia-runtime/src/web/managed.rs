@@ -55,20 +55,21 @@ pub(super) fn install_web_script_metadata(
     field_map: &[u8],
     behavior_manifest: &[u8],
 ) -> Result<(), RuntimeError> {
-    let resource = acacia_script_cs::field_map::parse_named_field_map(field_map, behavior_manifest)
-        .map_err(|err| {
-            RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
-        })?;
+    let resource =
+        acacia_script_fields::field_map::parse_named_field_map(field_map, behavior_manifest)
+            .map_err(|err| {
+                RuntimeError::Web(format!("failed to parse paired script metadata: {err}"))
+            })?;
     let mut reference_fields = app
         .world
-        .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+        .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
         .as_deref()
         .cloned()
         .unwrap_or_default();
-    acacia_scripting_core::field_map::replace_script_reference_fields(
+    acacia_script_fields::field_map::replace_script_reference_fields(
         &mut reference_fields,
         app.world
-            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+            .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
             .as_deref(),
         &resource,
     )

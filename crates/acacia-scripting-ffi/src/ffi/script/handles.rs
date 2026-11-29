@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 
 use acacia_ecs::{IncludeInactive, World};
-use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
+use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct LiveHandleAlias {

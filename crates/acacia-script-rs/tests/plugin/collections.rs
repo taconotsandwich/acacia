@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
+use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 use acacia_script_manifest::FieldContainer;
 use acacia_script_rs::__private::{
     AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields,
 };
 use acacia_script_rs::{NodeRef, script, serializable};
-use acacia_scripting_core::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 
 use super::{derived, load};
 
@@ -355,12 +355,12 @@ fn a_dictionary_of_node_references_remaps_each_value() {
 #[test]
 fn collections_map_to_dynamic_fields_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
+    use acacia_script_fields::field_map::{
+        DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldKind,
+    };
     use acacia_script_rs::register_script_components;
     use acacia_script_rs::replication::{
         capture_script_fields, prepare_script_fields, script_field_metadata,
-    };
-    use acacia_scripting_core::field_map::{
-        DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldKind,
     };
 
     use super::id_of;

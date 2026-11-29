@@ -4,7 +4,7 @@ use acacia_editor_play::{PlayError, PlayLog, PlaySessionId, PlayStepResult};
 use acacia_node::{NodeComponentRegistry, NodeFile, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
-use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
+use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
 use super::play_setup::{self, PlaySetup};
@@ -112,7 +112,7 @@ impl RuntimePlayBackend {
             world_node::expand_project_instances(
                 node_file,
                 field_map.as_ref(),
-                &acacia_scripting_core::ScriptReferenceFieldRegistry::default(),
+                &acacia_script_fields::ScriptReferenceFieldRegistry::default(),
                 project_root,
             )?
             .0
@@ -250,7 +250,7 @@ impl RuntimePlayBackend {
                 let field_map = app.world.get_resource::<FieldMapResource>();
                 let script_fields = app
                     .world
-                    .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
+                    .get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
                     .map(|script_fields| script_fields.clone())
                     .unwrap_or_default();
                 world_node::canonicalize_file(

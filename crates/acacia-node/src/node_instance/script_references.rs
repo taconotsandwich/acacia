@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
 
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
+use acacia_script_fields::ScriptReferenceFieldRegistry;
 use uuid::Uuid;
 
 use super::InstanceRootMeta;

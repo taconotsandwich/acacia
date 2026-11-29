@@ -5,7 +5,6 @@ pub use acacia_scripting_core::data_dispatch;
 pub use acacia_scripting_core::data_store;
 pub use acacia_scripting_core::dispatch;
 pub use acacia_scripting_core::error_buffer;
-pub use acacia_scripting_core::field_map;
 pub use acacia_scripting_core::generated;
 pub use acacia_scripting_core::host_marker;
 pub use acacia_scripting_core::play_load_error;

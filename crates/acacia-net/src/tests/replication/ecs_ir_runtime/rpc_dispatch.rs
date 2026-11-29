@@ -3,9 +3,12 @@ use super::rpc::{pair, target};
 use super::*;
 use crate::ffi::{capture_script_rpc as capture, take_script_rpc_calls as take_calls};
 use crate::rpc::{ScriptRpcInbox, queue_script_rpc};
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-    dispatch::ScriptDispatcher,
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+        dispatch::ScriptDispatcher,
+    },
 };
 
 fn slot(entity: acacia_core::Entity, handle: u64) -> ScriptSlot {

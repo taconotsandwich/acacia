@@ -5,9 +5,11 @@ use std::{
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_binary::{Table, binary_value::encode_table};
-use acacia_scripting_core::{
-    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptTypeMap,
-    script_host::ScriptTypeId,
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{
+        ManagedLifecycleRegistry, ManagedScriptStore, ScriptTypeMap, script_host::ScriptTypeId,
+    },
 };
 
 use super::fixture::BuiltManagedFixture;
@@ -130,7 +132,7 @@ impl ManagedRuntimeHarness {
         let field_map = self
             .app
             .world
-            .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+            .resource::<acacia_script_fields::field_map::FieldMapResource>();
         let entry = field_map
             .get_by_name(name)
             .expect("managed script must have field-map identity");

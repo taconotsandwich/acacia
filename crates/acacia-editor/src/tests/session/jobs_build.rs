@@ -98,7 +98,7 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
             .unwrap(),
         ],
         reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_scripting_core::field_map::FieldMapResource::new(),
+            &acacia_script_fields::field_map::FieldMapResource::new(),
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
@@ -131,7 +131,7 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
         output_dir: std::path::PathBuf::from("/tmp/out"),
         behaviors: Vec::new(),
         reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_scripting_core::field_map::FieldMapResource::new(),
+            &acacia_script_fields::field_map::FieldMapResource::new(),
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: Some(warning.clone()),
@@ -386,7 +386,7 @@ fn managed_build_outcome() -> project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
         behaviors: vec![managed_behavior_entry()],
         reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
-            &acacia_scripting_core::field_map::FieldMapResource::new(),
+            &acacia_script_fields::field_map::FieldMapResource::new(),
         ),
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,

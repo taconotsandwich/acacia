@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{ComponentTypeId, Entity};
+use acacia_script_fields::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 #[cfg(feature = "native-script-replication")]
 use acacia_script_rs::field_access::PreparedScriptFields;
 use acacia_scripting_core::script_packet::RetirementIdentity;
-use acacia_scripting_core::{DynamicScriptFields, PendingScriptFields, ScriptReferenceTable};
 
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::{InboundEntityLeaseState, NetworkEntityId};
@@ -198,7 +198,7 @@ pub(super) struct RemovalPlan {
 }
 
 pub(super) struct ReferencePlan {
-    pub(super) base: Option<(acacia_scripting_core::ReferenceOwnerId, u64, u64)>,
+    pub(super) base: Option<(acacia_script_fields::ReferenceOwnerId, u64, u64)>,
     pub(super) staged: ScriptReferenceTable,
     pub(super) remove_component: bool,
     pub(super) retirements: Vec<RetirementIdentity>,

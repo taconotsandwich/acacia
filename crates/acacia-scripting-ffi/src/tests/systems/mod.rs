@@ -4,7 +4,6 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
     DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
     DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
@@ -15,6 +14,10 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiScriptTypeId, StatusCode};
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 use super::slots::ScriptDispatchScratch;
 use super::*;

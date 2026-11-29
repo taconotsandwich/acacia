@@ -13,7 +13,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load Weaver-authored ScriptTestAssembly metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
@@ -184,7 +184,7 @@ fn single_script_node_file(script_name: &str) -> acacia_node::file::NodeFile {
 fn script_i32(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
-    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    layout: &acacia_script_fields::field_map::FieldBlobEntry,
     field: &str,
 ) -> i32 {
     let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
@@ -215,7 +215,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
@@ -299,7 +299,7 @@ fn action_events_run_after_the_poll_and_before_update() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)
@@ -362,7 +362,7 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load input fixture metadata");
     let layout = field_map
         .get_by_name(SCRIPT_NAME)

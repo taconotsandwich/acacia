@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_scripting_core::{ScriptTypeMap, field_map::FieldMapResource};
+use {acacia_script_fields::field_map::FieldMapResource, acacia_scripting_core::ScriptTypeMap};
 
 #[cfg(feature = "native-script-replication")]
 use super::NativeScriptReplication;

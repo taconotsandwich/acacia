@@ -20,7 +20,7 @@ std = [
     "acacia-core/std",
     "acacia-ecs/std",
     "acacia-loader/std",
-    "acacia-scripting-core?/std",
+    "acacia-script-fields?/std",
     "glam/std",
     "serde/std",
     "thiserror/std",
@@ -38,17 +38,17 @@ authoring = [
     "dep:serde_json",
     "dep:toml",
     "managed-scripting",
-    "acacia-scripting-core/managed",
+    "acacia-script-fields/managed",
     "dimension-2d",
     "dimension-3d",
 ]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
-    "acacia-scripting-core?/dimension-2d",
+    "acacia-script-fields?/dimension-2d",
 ]
 dimension-3d = [
     "acacia-ecs/dimension-3d",
-    "acacia-scripting-core?/dimension-3d",
+    "acacia-script-fields?/dimension-3d",
 ]
 # Decodes the per-node serialized reference tables a packed file carries, and
 # with `authoring` encodes them. Off: the codec is not compiled in and a file
@@ -61,8 +61,8 @@ console = ["std", "dep:acacia-console"]
 # Script-table decoding and PendingScriptFields staging shared by Rust and
 # managed scripts. Off: node files carrying script tables are rejected; the
 # runtime has no save/authoring surface.
-scripting = ["dep:acacia-scripting-core"]
-managed-scripting = ["std", "scripting", "acacia-scripting-core/managed"]
+scripting = ["dep:acacia-script-fields"]
+managed-scripting = ["std", "scripting", "acacia-script-fields/managed"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
@@ -73,7 +73,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false, optional = true }
 # `rc` carries the `Arc<str>` impls that let a node share one allocation per
 # distinct packed string instead of owning a copy per node.
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }

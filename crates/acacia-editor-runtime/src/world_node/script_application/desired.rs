@@ -3,10 +3,10 @@ use std::collections::{HashMap, HashSet};
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{NodeData, component_fields_without_metadata, component_table_enabled};
-use acacia_script_cs::field_map::{
+use acacia_script_fields::field_map::{
     FieldMapResource, dynamic_value_to_binary, validate_dynamic_field_payload,
 };
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     canonicalize_authored_script_table, try_apply_value_table_to_blob,
 };
 use acacia_scripting_core::{ScriptTypeId, ScriptTypeMap};

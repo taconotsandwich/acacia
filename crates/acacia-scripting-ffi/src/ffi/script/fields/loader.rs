@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
+use acacia_script_fields::field_map::{FieldMapResource, replace_script_reference_fields};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{FieldMapResource, replace_script_reference_fields};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{
-    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields,
-    ScriptReferenceFieldRegistry, StatusCode,
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry},
+    acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, StatusCode},
 };
 
 use super::align_up;
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             return StatusCode::InternalError;
         }
     };
-    let fmr = match acacia_scripting_core::field_map::parse_named_field_map(
+    let fmr = match acacia_script_fields::field_map::parse_named_field_map(
         &field_map_bytes,
         &behavior_manifest_bytes,
     ) {

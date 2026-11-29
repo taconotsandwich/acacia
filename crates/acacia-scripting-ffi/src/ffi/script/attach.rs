@@ -2,12 +2,15 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;
 use acacia_scripting_core::script_commands::CommandStatusScope;
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError};
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
+};
 
 use super::fields::{
     hydrate_resolved_dynamic_fields_value, pending_script_enabled, resolve_pending_script_fields,
@@ -177,7 +180,7 @@ fn attach_script_storage(
         crate::systems::index::ensure_dispatch_index(world);
     }
     if world
-        .get_resource::<acacia_scripting_core::managed_script_fields::ManagedScriptFieldReaders>()
+        .get_resource::<acacia_script_fields::managed_script_fields::ManagedScriptFieldReaders>()
         .is_none()
     {
         crate::node_persistence::install(world);
@@ -186,7 +189,7 @@ fn attach_script_storage(
     let fixed_blob_size = (field_blob_size != 0).then_some(field_blob_size);
     let has_dynamic_fields = script_has_dynamic_fields(world, tid);
     let has_field_map_entry = world
-        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
         .is_some_and(|field_map| field_map.get_by_id(tid.0).is_some());
     let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry
     {

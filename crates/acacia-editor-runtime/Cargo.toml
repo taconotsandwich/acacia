@@ -83,6 +83,7 @@ acacia-test = { path = "../acacia-test", features = ["native"], optional = true 
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native", "input", "rendering", "ui", "window"], optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
+acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }

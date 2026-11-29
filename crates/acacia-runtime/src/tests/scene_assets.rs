@@ -1,4 +1,4 @@
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
     FieldBlobEntry, FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
 };

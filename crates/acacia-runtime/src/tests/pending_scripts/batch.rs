@@ -6,9 +6,12 @@ use acacia_scripting_core::script_packet::{
     DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketStatus,
     PacketView, ScriptDispatchControl,
 };
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
-    ScriptTypeId, ScriptTypeMap,
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
+        ScriptTypeId, ScriptTypeMap,
+    },
 };
 
 use super::super::response::MANAGED_PLAY_RESPONSE_RECORD_SIZE;
@@ -202,13 +205,13 @@ fn test_world() -> acacia_ecs::World {
     types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_A)), 100);
     types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_B)), -100);
     world.insert_resource(types);
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    acacia_script_fields::PendingScriptFields::register(&mut world);
     world
 }
 
 fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, script_name: &str) {
     if let Some(pending) =
-        world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+        world.get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
     {
         pending.insert_authored_fields(
             script_name.to_owned(),
@@ -216,7 +219,7 @@ fn add_pending(world: &mut acacia_ecs::World, entity: acacia_core::Entity, scrip
         );
         return;
     }
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         script_name.to_owned(),
         acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
@@ -285,12 +288,12 @@ fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure(
     assert!(OBSERVED.lock().unwrap().is_empty());
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(first)
+            .get_component::<acacia_script_fields::PendingScriptFields>(first)
             .is_some()
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(second)
+            .get_component::<acacia_script_fields::PendingScriptFields>(second)
             .is_some()
     );
 }
@@ -315,7 +318,7 @@ fn pending_batch_rolls_back_storage_and_handles_after_lifecycle_panic() {
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }
@@ -340,7 +343,7 @@ fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }
@@ -400,7 +403,7 @@ fn runtime_attach_adds_a_missing_required_script() {
     assert!(store.contains(entity, b));
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none()
     );
 }
@@ -457,7 +460,7 @@ fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
     assert!(OBSERVED.lock().unwrap().is_empty());
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }

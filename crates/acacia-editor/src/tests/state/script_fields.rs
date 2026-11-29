@@ -162,7 +162,7 @@ fn a_script_enum_field_holds_the_value_of_the_member_chosen_by_name() {
     };
     let held = |state: &EditorState| {
         let table = attached_script_table(state, &node_id, "Game.Mover");
-        let fields = [acacia_scripting_core::field_map::FieldEntry {
+        let fields = [acacia_script_fields::field_map::FieldEntry {
             type_tag: 1,
             replication: Default::default(),
             ecs_offset: 0,
@@ -170,7 +170,7 @@ fn a_script_enum_field_holds_the_value_of_the_member_chosen_by_name() {
             former_names: Vec::new(),
         }];
         let mut blob = [0; 4];
-        acacia_scripting_core::field_map::try_apply_value_table_to_blob(&table, &fields, &mut blob)
+        acacia_script_fields::field_map::try_apply_value_table_to_blob(&table, &fields, &mut blob)
             .unwrap();
         i32::from_le_bytes(blob)
     };

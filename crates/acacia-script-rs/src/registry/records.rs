@@ -164,7 +164,7 @@ pub enum FieldContainer {
 /// [`DataRecord::fields`] borrows it.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct FieldMeta {
-    pub replication: acacia_scripting_core::ReplicationPolicy,
+    pub replication: acacia_script_fields::ReplicationPolicy,
     /// The field's authored key (the struct member name).
     pub name: &'static str,
     /// The referenced asset type's catalog name, or `None` when this field is

@@ -1,11 +1,14 @@
 use super::ScriptRpcContext;
 use super::{ScriptRpcInbox, ScriptRpcInvocation, take_script_rpc};
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::{
-    ManagedScriptStore, PendingScriptFields, ScriptTypeId, ScriptTypeMap,
-    managed_dispatch::{DispatchControlBatch, DispatchMethodTarget, dispatch_controls},
-};
 use std::collections::HashSet;
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{
+        ManagedScriptStore, ScriptTypeId, ScriptTypeMap,
+        managed_dispatch::{DispatchControlBatch, DispatchMethodTarget, dispatch_controls},
+    },
+};
 
 pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u64) -> Option<u64> {
     #[cfg(feature = "native-script-replication")]

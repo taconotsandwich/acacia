@@ -3,13 +3,13 @@ use alloc::{format, string::String, vec, vec::Vec};
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldDefault,
     DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, blob_to_value_table,
     dynamic_binary_to_value, dynamic_value_to_binary, element_fixed_size,
     seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
+use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
 
 use crate::registry::ScriptFieldInfo;
 use crate::{
@@ -17,7 +17,7 @@ use crate::{
     field_access::PreparedScriptFields,
 };
 
-use acacia_scripting_core::ScriptFieldSnapshot;
+use acacia_script_fields::ScriptFieldSnapshot;
 
 /// Compile native declarations into the same canonical field metadata used by C#.
 pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, String> {

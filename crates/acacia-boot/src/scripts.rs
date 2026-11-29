@@ -20,8 +20,9 @@ use acacia_script_time::schedule_sets::{
     NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };
 use acacia_script_time::time::{TimeResource, install_script_time};
-use acacia_scripting_core::{
-    NativeScriptClaims, PendingScriptFields, ScriptReferenceFieldRegistry,
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceFieldRegistry},
+    acacia_scripting_core::NativeScriptClaims,
 };
 
 use crate::BootError;

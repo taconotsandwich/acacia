@@ -3,7 +3,7 @@ use std::fmt;
 use std::hash::Hash;
 use std::num::NonZeroU64;
 
-use acacia_scripting_core::ReferenceSchemaDigest;
+use acacia_script_fields::ReferenceSchemaDigest;
 use serde::de::{Error as DeError, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;

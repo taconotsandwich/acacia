@@ -4,7 +4,7 @@ const FORMER: &str = "Game.OldScript";
 const CURRENT: &str = "Game.Script";
 
 /// [`canonical_field_map`] whose `Game.Script` was once named `Game.OldScript`.
-fn renamed_script_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
+fn renamed_script_field_map() -> acacia_script_fields::field_map::FieldMapResource {
     let mut field_map = canonical_field_map();
     field_map.register_former_script_name(FORMER.into(), CURRENT.into());
     field_map

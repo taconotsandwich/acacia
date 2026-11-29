@@ -11,9 +11,9 @@ use acacia_scripting_core::managed_dispatch::{
     ManagedDispatchState, ManagedDispatchTransactionCleanup,
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::{
-    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptMutationJournal,
-    ScriptReferenceTable,
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{ManagedLifecycleRegistry, ManagedScriptStore, ScriptMutationJournal},
 };
 
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires

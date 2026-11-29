@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use acacia_app::App;
 use acacia_script_time::time::TimeResource;
-use acacia_scripting_core::{NativeScriptClaims, PendingScriptFields};
+use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::NativeScriptClaims};
 
 use crate::{
     AttachFailures, native_data_registry, native_script_registry, route_pending_scripts,

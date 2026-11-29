@@ -5,12 +5,12 @@
 
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
+use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 use acacia_script_manifest::FieldContainer;
 use acacia_script_rs::__private::{
     AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields,
 };
 use acacia_script_rs::{NodeRef, script, serializable};
-use acacia_scripting_core::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 
 use super::{derived, id_of, load};
 
@@ -334,11 +334,11 @@ fn the_registered_entry_keeps_the_member_tree() {
 #[test]
 fn struct_fields_flatten_to_dotted_leaves_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
+    use acacia_script_fields::field_map::{DYNAMIC_TAG_AGGREGATE, DynamicFieldKind};
     use acacia_script_rs::register_script_components;
     use acacia_script_rs::replication::{
         capture_script_fields, prepare_script_fields, script_field_metadata,
     };
-    use acacia_scripting_core::field_map::{DYNAMIC_TAG_AGGREGATE, DynamicFieldKind};
 
     let mut registry = load();
     let mut world = World::new();

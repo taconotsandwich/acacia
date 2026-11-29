@@ -65,7 +65,7 @@ fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
     // The dimension marker is authoritative: refuse to insert a 3D transform
     // onto a general or 2D node. A node entity that already owns a matching
     // transform is unaffected (a mutate-in-place, not an insert).
-    if let Some(status) = access::guard_transform_insert(e, crate::node_guard::DIMENSION_3D) {
+    if let Some(status) = access::guard_transform_insert(e, acacia_script_fields::node_guard::DIMENSION_3D) {
         return status;
     }
 
@@ -116,7 +116,7 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
             return StatusCode::InternalError;
         }
     }
-    if let Some(status) = access::guard_transform_insert(entity, crate::node_guard::DIMENSION_3D) {
+    if let Some(status) = access::guard_transform_insert(entity, acacia_script_fields::node_guard::DIMENSION_3D) {
         return status;
     }
     if crate::script_commands::is_deferred() {

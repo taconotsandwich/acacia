@@ -1,7 +1,7 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_scripting_core::PendingScriptFields;
 
 use crate::{
     RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions, project_boot::boot_project,

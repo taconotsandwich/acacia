@@ -114,9 +114,9 @@ fn unrouted_detail(script_name: &str, entity: acacia_core::Entity) -> String {
 
 fn app_with_unrouted_script(script_name: &str) -> (App, acacia_core::Entity) {
     let mut app = App::new();
-    acacia_scripting_core::PendingScriptFields::register(&mut app.world);
+    acacia_script_fields::PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(script_name.to_owned(), Vec::new());
     app.world.add_component(entity, pending);
     install_pending_script_attach_pass(&mut app);
@@ -156,9 +156,9 @@ fn staged_boot_app(script_name: &str) -> (App, acacia_core::Entity, tempfile::Te
     #[cfg(all(feature = "scripting-rs", feature = "acacia-physics3d"))]
     app.world
         .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
-    acacia_scripting_core::PendingScriptFields::register(&mut app.world);
+    acacia_script_fields::PendingScriptFields::register(&mut app.world);
     let entity = app.world.spawn();
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(script_name.to_owned(), Vec::new());
     app.world.add_component(entity, pending);
     (app, entity, data_dir)
@@ -180,7 +180,7 @@ fn boot_warns_once_and_skips_an_unroutable_authored_script() {
     assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Deleted", entity));
     let pending = app
         .world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .get_component::<acacia_script_fields::PendingScriptFields>(entity)
         .expect("a skipped script must keep its authored fields");
     assert!(pending.scripts.contains_key("Game.Deleted"));
 }
@@ -235,7 +235,7 @@ fn unroutable_pending_script_fields_survive_for_retry() {
 
     let pending = app
         .world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .get_component::<acacia_script_fields::PendingScriptFields>(entity)
         .expect("unrouted fields must remain pending");
     assert!(pending.scripts.contains_key("Game.Retryable"));
 }
@@ -248,7 +248,7 @@ fn unroutable_pending_script_fields_survive_for_retry() {
 fn quarantined_pending_script_fields_survive_for_retry() {
     let (mut app, entity) = app_with_unrouted_script("Game.Quarantined");
     let mut quarantine = acacia_scripting_core::ScriptQuarantine::default();
-    quarantine.replace([acacia_scripting_core::QuarantinedScript::new(
+    quarantine.replace([acacia_script_fields::QuarantinedScript::new(
         "Game.Quarantined",
         "runtime script \"Game.Quarantined\" is absent from the paired behavior manifest",
     )]);
@@ -260,7 +260,7 @@ fn quarantined_pending_script_fields_survive_for_retry() {
     assert_pending_diagnostic(&warnings[0], &unrouted_detail("Game.Quarantined", entity));
     let pending = app
         .world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .get_component::<acacia_script_fields::PendingScriptFields>(entity)
         .expect("a quarantined script must keep its authored fields");
     assert!(pending.scripts.contains_key("Game.Quarantined"));
     assert!(
@@ -307,17 +307,17 @@ fn changed_or_cleared_diagnostic_reports_again() {
 
         let pending = app
             .world
-            .get_component_mut::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component_mut::<acacia_script_fields::PendingScriptFields>(entity)
             .expect("pending fields must remain retryable");
         pending.remove("Game.First");
         pending.insert_authored_fields("Game.Second".to_owned(), Vec::new());
         app.update();
 
         app.world
-            .remove_component::<acacia_scripting_core::PendingScriptFields>(entity);
+            .remove_component::<acacia_script_fields::PendingScriptFields>(entity);
         app.update();
 
-        let mut pending = acacia_scripting_core::PendingScriptFields::default();
+        let mut pending = acacia_script_fields::PendingScriptFields::default();
         pending.insert_authored_fields("Game.Second".to_owned(), Vec::new());
         app.world.add_component(entity, pending);
         app.update();

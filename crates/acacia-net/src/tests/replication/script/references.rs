@@ -13,7 +13,7 @@ fn reference_catalog() -> ScriptReplicationCatalog {
                 layout_id.get(),
                 network_schema_id.get(),
             )],
-            acacia_scripting_core::ReferenceSchemaDigest::new(1),
+            acacia_script_fields::ReferenceSchemaDigest::new(1),
         )
         .unwrap(),
         records: BTreeMap::from([(
@@ -27,7 +27,7 @@ fn reference_catalog() -> ScriptReplicationCatalog {
                     field_id,
                     canonical_name: "Target".to_owned(),
                     storage: ScriptFieldStorage::Fixed,
-                    policy: acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+                    policy: acacia_script_fields::ReplicationPolicy::replicated(false, false),
                     contains_reference_ordinals: true,
                     fixed_offset: Some(0),
                     fixed_size: Some(8),
@@ -45,7 +45,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     let ordinal_field = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+        acacia_script_fields::ReplicationPolicy::replicated(false, false),
         1u64.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -74,7 +74,7 @@ fn detached_references_require_attachment_and_resolve_into_one_atomic_storage_pl
     let resolved = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+        acacia_script_fields::ReplicationPolicy::replicated(false, false),
         44u64.to_le_bytes().to_vec(),
     )
     .unwrap();
@@ -98,7 +98,7 @@ fn reference_resolution_rejects_any_field_identity_or_policy_change() {
             ScriptFieldRecord::try_new(
                 1,
                 ScriptFieldStorage::Fixed,
-                acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+                acacia_script_fields::ReplicationPolicy::replicated(false, false),
                 1u64.to_le_bytes().to_vec(),
             )
             .unwrap(),
@@ -110,7 +110,7 @@ fn reference_resolution_rejects_any_field_identity_or_policy_change() {
     let wrong = ScriptFieldRecord::try_new(
         1,
         ScriptFieldStorage::Fixed,
-        acacia_scripting_core::ReplicationPolicy::replicated(true, false),
+        acacia_script_fields::ReplicationPolicy::replicated(true, false),
         2u64.to_le_bytes().to_vec(),
     )
     .unwrap();

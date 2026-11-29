@@ -2,11 +2,13 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 #[cfg(feature = "script-replication")]
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_script_fields::field_map::FieldMapResource;
 #[cfg(feature = "script-replication")]
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptReferenceTable,
-    ScriptSlot, ScriptTypeId,
+use {
+    acacia_script_fields::{GCHandle, ScriptReferenceTable},
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+    },
 };
 
 use super::*;

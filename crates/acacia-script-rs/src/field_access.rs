@@ -36,7 +36,7 @@ pub struct ScriptFieldAccess {
 mod generated {
     use super::*;
     use acacia_ecs::WorldAccess;
-    use acacia_scripting_core::AuthoredScriptFields;
+    use acacia_script_fields::AuthoredScriptFields;
 
     use crate::{fields::DeserializeFields, read_component};
 

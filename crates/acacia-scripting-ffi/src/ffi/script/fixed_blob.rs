@@ -7,11 +7,11 @@
 //! [`acacia_script_fixed_fields_publish`], without a packet round trip and
 //! without advancing the storage epoch.
 
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::fixed_field_blob::{
+use acacia_script_fields::fixed_field_blob::{
     current_fixed_field_blob_generation, fixed_field_blob_generation,
 };
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ManagedScriptStore, StatusCode};

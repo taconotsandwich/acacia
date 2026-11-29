@@ -7,26 +7,24 @@ autobenches = false
 
 [features]
 default = ["std"]
-std = ["acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "acacia-script-time?/std", "glam/std"]
-authoring = ["std", "managed", "dep:toml"]
+std = ["acacia-script-fields/std", "acacia-binary/std", "acacia-core/std", "acacia-ecs/std", "acacia-script-time?/std", "glam/std"]
+authoring = ["std", "managed"]
 managed-data = [
+    "acacia-script-fields/managed-data",
     "std",
-    "dep:serde",
-    "dep:serde_json",
     "dep:thiserror",
-    "dep:uuid",
 ]
 # The asset operations: the handle table and the safe functions over an
 # explicit `&World` that resolve, load, inspect and read assets. Reachable
 # without `managed`, because a game that scripts in Rust has no managed host to
 # reach them through.
 assets = ["std", "dep:acacia-loader", "dep:dashmap"]
-managed = ["std", "managed-data", "assets", "dep:tracing", "dep:acacia-script-time", "acacia-script-time/managed"]
-dimension-2d = ["acacia-ecs/dimension-2d"]
-dimension-3d = ["acacia-ecs/dimension-3d"]
+managed = ["acacia-script-fields/managed", "std", "managed-data", "assets", "dep:tracing", "dep:acacia-script-time", "acacia-script-time/managed"]
+dimension-2d = ["acacia-script-fields/dimension-2d", "acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-script-fields/dimension-3d", "acacia-ecs/dimension-3d"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
@@ -35,18 +33,13 @@ acacia-script-time = { path = "../acacia-script-time", default-features = false,
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
-uuid = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
-toml = { workspace = true, optional = true, features = ["parse", "display"] }
 tracing = { workspace = true, optional = true }
 xxhash-rust.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
-toml = { workspace = true, features = ["parse", "display"] }
 
 [[bench]]
 name = "script_command_queue"

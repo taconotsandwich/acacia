@@ -6,7 +6,7 @@ use acacia_audio::{
     AudioState, BeatClock, BusId, DspClock,
 };
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 use std::sync::Arc;
 
 #[test]

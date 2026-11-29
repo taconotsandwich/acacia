@@ -3,22 +3,24 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_ecs::world::ComponentHook;
-use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
     FIELD_TAG_REFERENCE_RID, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
     ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
     ReplicationPolicy, SerializedTypeOwnerKind, canonical_network_schema_id,
     canonical_script_layout_fingerprint, seal_field_map_metadata_layout_fingerprints,
 };
+use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
     PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
-use acacia_scripting_core::{
-    CallbackMask, FfiEntity, GCHandle, ReferenceId, ReferenceSchema, ScriptDispatcher,
-    ScriptMutationJournal, ScriptSlot,
+use {
+    acacia_script_fields::{GCHandle, ReferenceId, ReferenceSchema},
+    acacia_scripting_core::{
+        CallbackMask, FfiEntity, ScriptDispatcher, ScriptMutationJournal, ScriptSlot,
+    },
 };
 
 use super::*;

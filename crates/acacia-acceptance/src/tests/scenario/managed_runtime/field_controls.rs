@@ -1,13 +1,17 @@
 use std::ptr;
 
 use acacia_script_cs::{StatusCode, hosting::runtime::ScriptingError, types::FfiScriptTypeId};
-use acacia_scripting_core::{
-    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptQuarantine,
-    ScriptReferenceFieldRegistry, ScriptTypeMap, field_map::FieldMapResource,
-    script_host::ScriptTypeId,
-};
 use acacia_validation::EvidenceDigest;
 use serde::Serialize;
+use {
+    acacia_script_fields::{
+        PendingScriptFields, ScriptReferenceFieldRegistry, field_map::FieldMapResource,
+    },
+    acacia_scripting_core::{
+        ManagedLifecycleRegistry, ManagedScriptStore, ScriptQuarantine, ScriptTypeMap,
+        script_host::ScriptTypeId,
+    },
+};
 
 use super::{
     fields::{SWAPPED_FIELD_FINGERPRINT, WRONG_FIELD_FINGERPRINT},

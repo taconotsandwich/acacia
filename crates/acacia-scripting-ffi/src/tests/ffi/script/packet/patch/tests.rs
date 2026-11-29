@@ -1,11 +1,14 @@
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::ManagedScriptEntry;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldKind, FieldEntry,
 };
-use acacia_scripting_core::script_host::{CallbackMask, GCHandle};
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::ManagedScriptEntry;
 use acacia_scripting_core::script_packet::wire::{Opcode, PacketHeader, WireRecord};
 use acacia_scripting_core::script_slot::ScriptSlot;
+use {
+    acacia_script_fields::reference_table::GCHandle,
+    acacia_scripting_core::script_host::CallbackMask,
+};
 
 use super::*;
 use crate::ffi::script::fields::register_field_blob_layout;
@@ -44,7 +47,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
         )
         .unwrap();
     world.insert_resource(store);
-    let blob = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let blob = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: TYPE_ID,
         layout_fingerprint: 0,

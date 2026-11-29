@@ -10,9 +10,9 @@ use acacia_scripting_core::script_teardown::{
     ScriptTeardownObserverInstalled, fire_entity_reference_teardown, fire_entity_script_teardown,
     fire_script_teardown, with_script_entity_retiring,
 };
-use acacia_scripting_core::{
-    GCHandle, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields, ScriptReferenceTable,
-    ScriptSlot, ScriptTypeId,
+use {
+    acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId},
 };
 
 use crate::core::net::ConnectionId;

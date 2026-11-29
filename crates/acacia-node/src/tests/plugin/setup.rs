@@ -243,7 +243,7 @@ fn scripting_parent_guard_follows_the_node_edge_rule() {
                 "rule: {child_kind:?} under {parent_kind:?}"
             );
             assert_eq!(
-                acacia_scripting_core::node_guard::edge_allowed(&world, child, parent),
+                acacia_script_fields::node_guard::edge_allowed(&world, child, parent),
                 expected,
                 "scripting guard: {child_kind:?} under {parent_kind:?}"
             );

@@ -4,7 +4,7 @@ use super::support::*;
 fn standalone_attachment_saves_its_live_fields_without_the_scripting_plugin() {
     let mut world = setup_world();
     world.remove_resource::<ManagedScriptStore>();
-    let entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+    let entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
         network_schema_id: 0,
         type_id: TYPE_ID.0,
         layout_fingerprint: 0,
@@ -71,7 +71,7 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
     world.insert_resource(ManagedScriptStore::new());
     enter_world(&mut world, |scope| {
         let field_map_entry =
-            acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+            acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                 network_schema_id: 0,
                 type_id: TYPE_ID.0,
                 layout_fingerprint: 0,

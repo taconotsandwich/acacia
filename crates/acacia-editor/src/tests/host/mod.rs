@@ -13,7 +13,7 @@ use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 use acacia_node::NodeFile;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, DynamicFieldDefault, DynamicFieldEntry,
     DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
     FieldMapMetadata, FieldMapResource, ReferenceBinding,

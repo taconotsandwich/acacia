@@ -219,7 +219,7 @@ fn clone_deep_copies_dynamic_script_fields() {
         label_default.extend_from_slice(b"Default");
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,

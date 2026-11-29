@@ -157,7 +157,7 @@ fn mock_dispatcher_parity() {
 
         for i in 0..scenario.scripts_per_entity {
             let script_type_id = acacia_scripting_core::script_host::ScriptTypeId(100 + i as u64);
-            let gc_handle = acacia_scripting_core::script_host::GCHandle(200 + i as u64);
+            let gc_handle = acacia_script_fields::reference_table::GCHandle(200 + i as u64);
             let mask = acacia_scripting_core::script_host::CallbackMask::ALL;
 
             world

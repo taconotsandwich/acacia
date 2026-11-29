@@ -4,16 +4,18 @@ use super::super::plan::ScriptOwnership;
 use super::super::schema::{MetadataSnapshot, ScriptMetadata};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
 };
-use acacia_scripting_core::reference_table::{CollectedReference, ReferencePayload};
+use acacia_script_fields::reference_table::{CollectedReference, ReferencePayload};
 use acacia_scripting_core::script_packet::RetirementIdentity;
-use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, PendingScriptFieldOrigin,
-    PendingScriptFields, ScriptTypeId,
-};
 use std::collections::{BTreeMap, BTreeSet};
+use {
+    acacia_script_fields::{
+        DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
+    },
+    acacia_scripting_core::{ManagedScriptStore, ScriptTypeId},
+};
 
 pub(super) fn collect_present_scripts(
     world: &World,

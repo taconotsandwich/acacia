@@ -2,21 +2,22 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::managed_dispatch::{
     advance_reference_retirement_epoch, dispatch_reference_retirements,
     has_managed_dispatch_callback,
 };
 use acacia_scripting_core::script_packet::RetirementIdentity;
-use acacia_scripting_core::{
-    ManagedScriptStore, PendingScriptFields, ReferencePayload, ScriptReferenceTable,
+use {
+    acacia_script_fields::{PendingScriptFields, ReferencePayload, ScriptReferenceTable},
+    acacia_scripting_core::ManagedScriptStore,
 };
 
 fn collect_script_roots(
     world: &World,
     entity: Entity,
     table: &ScriptReferenceTable,
-) -> Result<Vec<acacia_scripting_core::ReferenceRoot>, String> {
+) -> Result<Vec<acacia_script_fields::ReferenceRoot>, String> {
     let store = world
         .get_resource::<ManagedScriptStore>()
         .ok_or_else(|| "managed script store is not installed".to_owned())?;

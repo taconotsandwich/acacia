@@ -104,7 +104,7 @@ net-script-rpc-registry:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.script-network-schema", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-network-schema:
-    cargo test --locked -p acacia-scripting-core --lib --features managed,dimension-2d,dimension-3d reference_table::
+    cargo test --locked -p acacia-script-fields --lib --features managed,dimension-2d,dimension-3d reference_table::
 
 # managed RPC registration ABI
 [private, group("network-integration"), group("network-fast")]

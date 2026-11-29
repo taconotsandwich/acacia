@@ -1,10 +1,10 @@
 use super::test_support::*;
 use super::*;
 use acacia_binary::{Table, Value};
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_script_rs::{NativeScriptRegistry, register_script_components};
-use acacia_scripting_core::field_map::FieldMapResource;
-use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
 use std::sync::Arc;
+use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ScriptTypeMap};
 
 #[acacia_script_rs::script]
 #[derive(Default, Clone)]
@@ -178,7 +178,7 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
             .add_boxed_component_by_id(entity, component, Box::new(SnapshotNative::default()))
             .unwrap();
         world
-            .resource_mut::<acacia_scripting_core::native_script_fields::NativeScriptFieldReaders>()
+            .resource_mut::<acacia_script_fields::native_script_fields::NativeScriptFieldReaders>()
             .0
             .get_mut(&component)
             .unwrap()

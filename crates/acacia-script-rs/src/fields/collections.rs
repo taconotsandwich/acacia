@@ -29,7 +29,7 @@ pub const DICTIONARY_VALUE: &str = "Value";
 /// The `Key` or `Value` member a map field lists, typed by `T`.
 const fn row_member<T: FieldValue>(name: &'static str) -> FieldMeta {
     FieldMeta {
-        replication: acacia_scripting_core::ReplicationPolicy::NONE,
+        replication: acacia_script_fields::ReplicationPolicy::NONE,
         name,
         asset_type: T::ASSET_TYPE,
         kind: T::KIND,

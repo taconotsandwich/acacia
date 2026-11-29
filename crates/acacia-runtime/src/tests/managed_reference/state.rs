@@ -2,7 +2,7 @@ use super::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn managed_reference_node_file(
-    field_map: &acacia_scripting_core::field_map::FieldMapResource,
+    field_map: &acacia_script_fields::field_map::FieldMapResource,
 ) -> acacia_node::file::NodeFile {
     use std::collections::BTreeMap;
 
@@ -19,7 +19,7 @@ fn managed_reference_node_file(
         authored.insert("Value".to_string(), acacia_binary::Value::Integer(value));
         authored.insert("Next".to_string(), acacia_binary::Value::Integer(next));
         authored.insert("Shared".to_string(), acacia_binary::Value::Integer(shared));
-        acacia_scripting_core::field_map::try_apply_value_table_to_blob(
+        acacia_script_fields::field_map::try_apply_value_table_to_blob(
             &authored,
             &layout.fields,
             &mut fixed,
@@ -95,7 +95,7 @@ fn managed_reference_table_snapshot(
     entity: acacia_core::Entity,
 ) -> ManagedReferenceTableSnapshot {
     let table = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+        .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
         .expect("entity must carry a script reference table");
     let entries = table
         .iter()
@@ -123,7 +123,7 @@ fn managed_reference_table_snapshot(
 #[cfg(not(target_arch = "wasm32"))]
 fn managed_reference_handles(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Vec<u64> {
     world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+        .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
         .expect("entity must carry a script reference table")
         .iter()
         .map(|(_, entry)| entry.gc_handle().0)
@@ -135,7 +135,7 @@ fn managed_reference_value(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
     reference_id: u64,
-    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    layout: &acacia_script_fields::field_map::FieldBlobEntry,
 ) -> i32 {
     let field = layout
         .fields
@@ -143,9 +143,9 @@ fn managed_reference_value(
         .find(|field| field.name == "Value")
         .expect("LifecycleReference.Value metadata");
     let offset = usize::from(field.ecs_offset);
-    let id = acacia_scripting_core::ReferenceId::new(reference_id).expect("valid reference ID");
+    let id = acacia_script_fields::ReferenceId::new(reference_id).expect("valid reference ID");
     let references = world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+        .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
         .expect("entity must carry a script reference table");
     let fixed = references
         .get(id)
@@ -168,7 +168,7 @@ struct ManagedReferenceScriptState {
 fn managed_reference_script_state(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
-    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    layout: &acacia_script_fields::field_map::FieldBlobEntry,
 ) -> ManagedReferenceScriptState {
     let type_id = acacia_scripting_core::ScriptTypeId(layout.type_id);
     let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();

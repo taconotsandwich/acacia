@@ -12,15 +12,15 @@ pub(super) use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 #[cfg(feature = "managed-scripting")]
-pub(super) use acacia_scripting_core::field_map::{
+pub(super) use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
     FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
     dynamic_value_to_binary,
 };
 #[cfg(feature = "managed-scripting")]
-pub(super) use acacia_scripting_core::managed_script_fields::ManagedScriptFieldReaders;
+pub(super) use acacia_script_fields::managed_script_fields::ManagedScriptFieldReaders;
 #[cfg(feature = "managed-scripting")]
-pub(super) use acacia_scripting_core::{
+pub(super) use acacia_script_fields::{
     PendingScriptFieldOrigin, PendingScriptFields, ReferencePayload, ScriptReferenceTable,
 };
 pub(super) use uuid::Uuid;

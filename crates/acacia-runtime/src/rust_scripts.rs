@@ -49,7 +49,10 @@ mod wiring {
     use acacia_script_time::time::{TimeResource, install_script_time};
     #[cfg(feature = "scripting")]
     use acacia_scripting_core::ScriptTypeMap;
-    use acacia_scripting_core::{NativeScriptClaims, ScriptReferenceFieldRegistry};
+    use {
+        acacia_script_fields::ScriptReferenceFieldRegistry,
+        acacia_scripting_core::NativeScriptClaims,
+    };
 
     /// Install-once guard and shared owner of the host-side registry.
     ///

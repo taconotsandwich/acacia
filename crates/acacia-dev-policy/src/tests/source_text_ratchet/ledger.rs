@@ -399,7 +399,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::source_layout::web_managed_dispatch_is_split_from_web_boot",
     ),
     (
-        "crates/acacia-scripting-core/src/tests/field_map/aggregates.rs",
+        "crates/acacia-script-fields/src/tests/field_map/aggregates.rs",
         "field_map::tests::field_map_module_is_split",
     ),
     (

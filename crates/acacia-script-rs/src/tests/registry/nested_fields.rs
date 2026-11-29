@@ -2,7 +2,7 @@
 
 const fn leaf(name: &'static str, kind: FieldKind) -> FieldMeta {
     FieldMeta {
-        replication: acacia_scripting_core::ReplicationPolicy::NONE,
+        replication: acacia_script_fields::ReplicationPolicy::NONE,
         name,
         asset_type: None,
         kind,

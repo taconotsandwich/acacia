@@ -52,9 +52,9 @@ pub(super) use std::path::{Component, Path, PathBuf};
 pub(super) use uuid::Uuid;
 
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
+use acacia_script_fields::ScriptReferenceFieldRegistry;
 #[cfg(feature = "managed-scripting")]
-pub(super) use acacia_scripting_core::field_map::{
+pub(super) use acacia_script_fields::field_map::{
     FieldMapResource, canonicalize_authored_script_table,
 };
 

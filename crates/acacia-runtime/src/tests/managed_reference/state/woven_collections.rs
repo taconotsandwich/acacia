@@ -23,7 +23,7 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load ScriptTestAssembly metadata with a woven collection reference");
     let script_layout = field_map
         .get_by_name(SCRIPT)

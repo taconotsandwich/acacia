@@ -6,13 +6,16 @@ use acacia_ecs::world::World;
 use super::*;
 use crate::dispatch::ScriptDispatcher;
 use crate::managed_dispatch::ManagedDispatchState;
-use crate::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use crate::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
     PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
     ScriptStorageEpoch,
 };
 use crate::{ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeMap};
+use {
+    crate::script_host::{CallbackMask, ScriptTypeId},
+    acacia_script_fields::reference_table::GCHandle,
+};
 
 thread_local! {
     static LIFECYCLE: RefCell<Vec<(ScriptDispatchControl, u64, u64)>> = const {

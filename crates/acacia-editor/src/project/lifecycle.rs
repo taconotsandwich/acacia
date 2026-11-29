@@ -171,7 +171,7 @@ fn open_project(
             let message = err.to_string();
             state.set_reference_editor_metadata(
                 crate::state::SerializedReferenceEditorMetadata::from_field_map(
-                    &acacia_scripting_core::field_map::FieldMapResource::new(),
+                    &acacia_script_fields::field_map::FieldMapResource::new(),
                 ),
             );
             if has_native_behaviors {

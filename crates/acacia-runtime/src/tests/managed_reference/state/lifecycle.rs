@@ -21,7 +21,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load Weaver-authored ScriptTestAssembly metadata");
     let script_layout = field_map
         .get_by_name(SCRIPT_NAME)
@@ -91,10 +91,10 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         source_handles
     );
 
-    let root_id = acacia_scripting_core::ReferenceId::new(1).unwrap();
+    let root_id = acacia_script_fields::ReferenceId::new(1).unwrap();
     let original_payload = app
         .world
-        .get_component::<acacia_scripting_core::ScriptReferenceTable>(source)
+        .get_component::<acacia_script_fields::ScriptReferenceTable>(source)
         .unwrap()
         .get(root_id)
         .unwrap()
@@ -109,11 +109,11 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let value_offset = usize::from(value_field.ecs_offset);
     changed_fixed[value_offset..value_offset + 4].copy_from_slice(&33i32.to_le_bytes());
     app.world
-        .get_component_mut::<acacia_scripting_core::ScriptReferenceTable>(source)
+        .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(source)
         .unwrap()
         .replace_payload(
             root_id,
-            acacia_scripting_core::ReferencePayload::new(
+            acacia_script_fields::ReferencePayload::new(
                 changed_fixed,
                 original_payload.dynamic().clone(),
             ),
@@ -128,7 +128,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
         11
     );
     app.world
-        .get_component_mut::<acacia_scripting_core::ScriptReferenceTable>(source)
+        .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(source)
         .unwrap()
         .replace_payload(root_id, original_payload)
         .expect("restore source reference payload");

@@ -198,18 +198,18 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
     }
 }
 
-fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::FieldBlobEntry {
-    acacia_scripting_core::field_map::seal_script_layout_fingerprint(
-        acacia_scripting_core::field_map::FieldBlobEntry {
+fn attach_batch_field_blob(type_id: u64) -> acacia_script_fields::field_map::FieldBlobEntry {
+    acacia_script_fields::field_map::seal_script_layout_fingerprint(
+        acacia_script_fields::field_map::FieldBlobEntry {
             network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
             blob_size: 8,
             blob_alignment: 8,
-            fields: vec![acacia_scripting_core::field_map::FieldEntry {
+            fields: vec![acacia_script_fields::field_map::FieldEntry {
                 former_names: Vec::new(),
                 replication: Default::default(),
-                type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
+                type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
                 ecs_offset: 0,
                 name: "Root".to_owned(),
             }],
@@ -272,52 +272,52 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     script_types.register_field_blob(script_b, 8, 8, 8);
     world.insert_resource(script_types);
 
-    let reference_blob = acacia_scripting_core::field_map::FieldBlobEntry {
+    let reference_blob = acacia_script_fields::field_map::FieldBlobEntry {
         network_schema_id: 0,
-        fields: vec![acacia_scripting_core::field_map::FieldEntry {
+        fields: vec![acacia_script_fields::field_map::FieldEntry {
             former_names: Vec::new(),
             replication: Default::default(),
-            type_tag: acacia_scripting_core::field_map::FIELD_TAG_REFERENCE_RID,
+            type_tag: acacia_script_fields::field_map::FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
             name: "Next".to_owned(),
         }],
         ..attach_batch_field_blob(ATTACH_BATCH_REFERENCE_TYPE)
     };
-    let contract = acacia_scripting_core::field_map::ReferenceContract {
+    let contract = acacia_script_fields::field_map::ReferenceContract {
         declared_type: "Game.AttachBatchReference".to_owned(),
-        implementers: vec![acacia_scripting_core::field_map::ReferenceImplementer {
+        implementers: vec![acacia_script_fields::field_map::ReferenceImplementer {
             full_name: "Game.AttachBatchReference".to_owned(),
             type_id: ATTACH_BATCH_REFERENCE_TYPE,
         }],
     };
     let bindings = vec![
-        acacia_scripting_core::field_map::ReferenceBinding {
-            owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Script,
+        acacia_script_fields::field_map::ReferenceBinding {
+            owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
             owner_type_id: script_a.0,
             field_name: "Root".to_owned(),
-            role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
-            contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
+            role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
+            contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
         },
-        acacia_scripting_core::field_map::ReferenceBinding {
-            owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Script,
+        acacia_script_fields::field_map::ReferenceBinding {
+            owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
             owner_type_id: script_b.0,
             field_name: "Root".to_owned(),
-            role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
-            contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
+            role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
+            contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
         },
-        acacia_scripting_core::field_map::ReferenceBinding {
-            owner_kind: acacia_scripting_core::field_map::SerializedTypeOwnerKind::Reference,
+        acacia_script_fields::field_map::ReferenceBinding {
+            owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Reference,
             owner_type_id: ATTACH_BATCH_REFERENCE_TYPE,
             field_name: "Next".to_owned(),
-            role: acacia_scripting_core::field_map::ReferenceFieldRole::Fixed,
-            contract_id: acacia_scripting_core::field_map::ReferenceContractId(0),
+            role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
+            contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
         },
     ];
-    let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
-        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(
-            acacia_scripting_core::field_map::FieldMapMetadata {
+    let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
+        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(
+            acacia_script_fields::field_map::FieldMapMetadata {
                 script_types: vec![script_a_blob, script_b_blob],
-                reference_types: vec![acacia_scripting_core::field_map::ReferenceTypeEntry {
+                reference_types: vec![acacia_script_fields::field_map::ReferenceTypeEntry {
                     full_name: "Game.AttachBatchReference".to_owned(),
                     factory_eligible: true,
                     field_blob: reference_blob,
@@ -334,15 +334,15 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     world.insert_resource(field_map);
 
     let entity = world.spawn();
-    acacia_scripting_core::ScriptReferenceTable::register(&mut world);
-    let mut table = acacia_scripting_core::ScriptReferenceTable::new(schema);
+    acacia_script_fields::ScriptReferenceTable::register(&mut world);
+    let mut table = acacia_script_fields::ScriptReferenceTable::new(schema);
     table.bind_entity(entity).unwrap();
     let one = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let two = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let three = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let four = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
-    let payload = |target: acacia_scripting_core::ReferenceId| {
-        acacia_scripting_core::ReferencePayload::new(
+    let payload = |target: acacia_script_fields::ReferenceId| {
+        acacia_script_fields::ReferencePayload::new(
             target.get().to_le_bytes().to_vec(),
             BTreeMap::new(),
         )
@@ -355,13 +355,13 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     transaction.commit().unwrap();
     for (reference, handle) in [(one, 0x101), (two, 0x102), (three, 0x103), (four, 0x104)] {
         table
-            .try_install_gc_handle(reference, acacia_scripting_core::GCHandle(handle))
+            .try_install_gc_handle(reference, acacia_script_fields::GCHandle(handle))
             .unwrap();
     }
     world.add_component(entity, table);
 
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    acacia_script_fields::PendingScriptFields::register(&mut world);
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     let fields = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "Root".to_owned(),
         acacia_binary::Value::Integer(1),

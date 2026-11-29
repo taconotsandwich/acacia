@@ -65,6 +65,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }

@@ -33,7 +33,7 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -110,7 +110,7 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         scores.extend_from_slice(&5i32.to_le_bytes());
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -200,7 +200,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,

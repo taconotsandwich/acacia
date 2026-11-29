@@ -113,8 +113,8 @@ pub enum ScriptReplicationError {
     )]
     FieldPolicyMismatch {
         field_id: NonZeroU32,
-        expected: acacia_scripting_core::ReplicationPolicy,
-        actual: acacia_scripting_core::ReplicationPolicy,
+        expected: acacia_script_fields::ReplicationPolicy,
+        actual: acacia_script_fields::ReplicationPolicy,
     },
     #[error("script fixed field {field_id} size mismatch: expected {expected}, got {actual}")]
     FixedFieldSizeMismatch {

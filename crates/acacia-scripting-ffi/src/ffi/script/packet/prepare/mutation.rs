@@ -1,6 +1,6 @@
 fn changed_field_ids(
     patches: &[ReferenceMutationPatch],
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
 ) -> PacketResult<Vec<u32>> {
     let mut changed = patches
         .iter()
@@ -24,10 +24,10 @@ fn build_mutation_patches(
     world: &World,
     owner_kind: OwnerKind,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
     payload: &ReferencePayload,
     script_identity: ScriptOwnerIdentity,
-    reference_entry: Option<&acacia_scripting_core::ReferenceEntry>,
+    reference_entry: Option<&acacia_script_fields::ReferenceEntry>,
     fixed_revision: u64,
     decoded: &[DecodedPatch],
 ) -> PacketResult<Vec<ReferenceMutationPatch>> {
@@ -276,7 +276,7 @@ fn script_dynamic_versions(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
 ) -> PacketResult<Vec<(u32, u64)>> {
     let dynamic = world
         .get_resource::<ManagedScriptStore>()
@@ -312,7 +312,7 @@ fn stage_script_dynamic(
     world: &World,
     entity: acacia_core::Entity,
     blob: &FieldBlobEntry,
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
     previous: &ReferencePayload,
     next: &ReferencePayload,
 ) -> PacketResult<StagedScriptDynamic> {

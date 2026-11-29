@@ -7,7 +7,7 @@ use crate::field_map::{
     FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer, ReferenceTypeEntry, seal_field_map_metadata_layout_fingerprints,
 };
-use crate::script_host::GCHandle;
+use crate::reference_table::GCHandle;
 
 const TYPE_A: u64 = 0xa1;
 const TYPE_B: u64 = 0xb2;

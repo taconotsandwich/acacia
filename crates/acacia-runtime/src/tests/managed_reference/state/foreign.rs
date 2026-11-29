@@ -147,8 +147,8 @@ fn managed_reference_from_another_assembly_reads_outside_storage_edits() {
 struct ForeignPlay {
     app: acacia_app::App,
     registry: acacia_node::NodeComponentRegistry,
-    script_layout: acacia_scripting_core::field_map::FieldBlobEntry,
-    reference_layout: acacia_scripting_core::field_map::FieldBlobEntry,
+    script_layout: acacia_script_fields::field_map::FieldBlobEntry,
+    reference_layout: acacia_script_fields::field_map::FieldBlobEntry,
     source: acacia_core::Entity,
 }
 
@@ -157,7 +157,7 @@ impl ForeignPlay {
     fn start() -> Self {
         crate::retain_managed_pinvoke_exports();
         let scripts_dir = build_managed_reference_scripts();
-        let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+        let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
             .expect("load Weaver-authored ScriptTestAssembly metadata");
         let script_layout = field_map
             .get_by_name("ScriptTestAssembly.ForeignReferenceScript")
@@ -251,17 +251,17 @@ impl ForeignPlay {
     fn edit_native(
         &mut self,
         entity: acacia_core::Entity,
-        edit: impl FnOnce(&mut [u8], &acacia_scripting_core::field_map::FieldBlobEntry),
+        edit: impl FnOnce(&mut [u8], &acacia_script_fields::field_map::FieldBlobEntry),
     ) {
         let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
         assert_eq!(snapshot.entries.len(), 1);
         let (reference_bits, type_id, layout_id, mut fixed, _, _) = snapshot.entries[0].clone();
         edit(&mut fixed, &self.reference_layout);
         let id =
-            acacia_scripting_core::ReferenceId::new(reference_bits).expect("valid reference ID");
+            acacia_script_fields::ReferenceId::new(reference_bits).expect("valid reference ID");
         self.app
             .world
-            .get_component_mut::<acacia_scripting_core::ScriptReferenceTable>(entity)
+            .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(entity)
             .expect("entity must carry a script reference table")
             .replace_fixed(id, fixed)
             .expect("rewrite the ability's fixed fields");
@@ -337,7 +337,7 @@ impl ForeignPlay {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn field_offset(
-    layout: &acacia_scripting_core::field_map::FieldBlobEntry,
+    layout: &acacia_script_fields::field_map::FieldBlobEntry,
     name: &str,
 ) -> usize {
     usize::from(

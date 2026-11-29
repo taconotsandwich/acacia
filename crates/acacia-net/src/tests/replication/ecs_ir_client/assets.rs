@@ -13,7 +13,7 @@ fn fixture(
     acacia_loader::Handle<acacia_node::NodeAsset>,
 ) {
     let mut fixture = RequiredFixture::new();
-    let mut references = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let mut references = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     references.register_script("Game.Required", vec![]).unwrap();
     references
         .register_script("Game.Dependent", vec![])

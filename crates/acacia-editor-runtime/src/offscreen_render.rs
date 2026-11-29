@@ -10,7 +10,7 @@ use acacia_app::App;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 use acacia_runtime::PlayerComposition;
-use acacia_scripting_core::field_map::load_named_field_map;
+use acacia_script_fields::field_map::load_named_field_map;
 
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 
@@ -108,7 +108,7 @@ fn load_world(
             node_file,
             &registry,
             field_map.as_ref(),
-            &acacia_scripting_core::ScriptReferenceFieldRegistry::default(),
+            &acacia_script_fields::ScriptReferenceFieldRegistry::default(),
             false,
             project_root,
         )?

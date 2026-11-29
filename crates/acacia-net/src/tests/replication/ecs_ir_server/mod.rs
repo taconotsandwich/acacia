@@ -3,18 +3,20 @@ use std::num::NonZeroU64;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
     canonical_network_schema_id, canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ReferenceId,
-    ScriptFieldMutation, ScriptMutationBatch, ScriptReferenceTable, ScriptSlot, ScriptTypeId,
-    ScriptTypeMap,
-};
 #[cfg(feature = "interest")]
 use glam::Vec3;
+use {
+    acacia_script_fields::{GCHandle, ReferenceId, ScriptReferenceTable},
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptFieldMutation,
+        ScriptMutationBatch, ScriptSlot, ScriptTypeId, ScriptTypeMap,
+    },
+};
 
 use super::baseline::*;
 use super::chunk::*;

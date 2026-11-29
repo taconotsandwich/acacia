@@ -80,6 +80,7 @@ scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
     "dep:acacia-scripting-core",
+    "dep:acacia-script-fields",
     "acacia-script-cs/dotnet",
     "acacia-node/managed-scripting",
     "acacia-audio?/script-bridge",
@@ -274,7 +275,7 @@ dimension-2d = [
     "acacia-net?/dimension-2d",
     "acacia-script-cs?/dimension-2d",
     "acacia-script-rs?/dimension-2d",
-    "acacia-scripting-core?/dimension-2d",
+    "acacia-scripting-core?/dimension-2d", "acacia-script-fields?/dimension-2d",
     "acacia-tween?/dimension-2d",
     "acacia-ui?/dimension-2d",
     "dep:acacia-zone",
@@ -288,7 +289,7 @@ dimension-3d = [
     "acacia-net?/dimension-3d",
     "acacia-script-cs?/dimension-3d",
     "acacia-script-rs?/dimension-3d",
-    "acacia-scripting-core?/dimension-3d",
+    "acacia-scripting-core?/dimension-3d", "acacia-script-fields?/dimension-3d",
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
     "dep:acacia-zone",
@@ -467,6 +468,7 @@ scripting-rs = [
     "acacia-script-rs/assets",
     "dep:acacia-script-time",
     "dep:acacia-scripting-core",
+    "dep:acacia-script-fields",
     "acacia-scripting-core/assets",
     "acacia-node/scripting",
     "acacia-net?/native-script-replication",
@@ -626,6 +628,7 @@ acacia-render = { path = "../acacia-render", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std"], optional = true }
 acacia-script-time = { path = "../acacia-script-time", default-features = false, features = ["std", "host-time"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }

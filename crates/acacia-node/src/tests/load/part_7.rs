@@ -36,9 +36,7 @@ Speed = 5.0
 #[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
-    use acacia_scripting_core::field_map::{
-        FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
-    };
+    use acacia_script_fields::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF};
 
     // The script type "RefHolder" has a single node-ref field "TargetNode"
     // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
@@ -141,9 +139,7 @@ scale = [1.0, 1.0, 1.0]
 #[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_leaves_external_node_ref_untouched() {
-    use acacia_scripting_core::field_map::{
-        FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
-    };
+    use acacia_script_fields::field_map::{FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF};
 
     let entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
@@ -221,9 +217,7 @@ TargetNode = "{external}"
 #[cfg(feature = "managed-scripting")]
 #[test]
 fn instantiate_remaps_node_ref_collection_elements() {
-    use acacia_scripting_core::field_map::{
-        DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, FIELD_TAG_NODE_REF,
-    };
+    use acacia_script_fields::field_map::{DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, FIELD_TAG_NODE_REF};
 
     // The script type "RefListHolder" has one dynamic list field "Targets"
     // whose elements are node refs (kind = List, element tag 18), mirroring the
@@ -355,11 +349,7 @@ scale = [1.0, 1.0, 1.0]
 #[cfg(feature = "managed-scripting")]
 #[test]
 fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
-    use acacia_scripting_core::field_map::{
-        AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-        FieldMapResource, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32,
-        DYNAMIC_TAG_STRING, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
-    };
+    use acacia_script_fields::field_map::{AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF};
 
     let dynamic = |name: &str, kind, element_tag, key_tag, value_tag| DynamicFieldEntry { former_names: Vec::new(),
         replication: Default::default(),
@@ -472,8 +462,8 @@ fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     field_map.register_name("MapSetRefs".to_owned(), 0xF00D_0004);
 
     let mut world = setup_world();
-    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
-    acacia_scripting_core::field_map::replace_script_reference_fields(
+    let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
+    acacia_script_fields::field_map::replace_script_reference_fields(
         &mut reference_fields,
         None,
         &field_map,

@@ -2,7 +2,7 @@
 //!
 //! This is the world-exclusive pass that turns *authored* Rust scripts into live
 //! ECS state. It scans every entity's
-//! [`PendingScriptFields`](acacia_scripting_core::PendingScriptFields) - the map
+//! [`PendingScriptFields`](acacia_script_fields::PendingScriptFields) - the map
 //! the node loader stages per entity - and, for each script name registered in
 //! the host [`NativeScriptRegistry`], it:
 //!
@@ -40,8 +40,9 @@ use ::alloc::string::String;
 use ::alloc::vec::Vec;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_scripting_core::{
-    PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields, ScriptTypeId, script_commands,
+use {
+    acacia_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields},
+    acacia_scripting_core::{ScriptTypeId, script_commands},
 };
 
 use crate::ctx::ScriptSeams;
@@ -272,7 +273,7 @@ fn collect_native(
                 enabled: pending.is_enabled(name).unwrap_or(true),
                 #[cfg(feature = "replication")]
                 existing_storage: pending.origin(name)
-                    == Some(acacia_scripting_core::PendingScriptFieldOrigin::ExistingNativeStorage),
+                    == Some(acacia_script_fields::PendingScriptFieldOrigin::ExistingNativeStorage),
             });
         }
     }

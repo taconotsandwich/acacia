@@ -129,7 +129,7 @@ fn woven_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
     static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
     ENTRIES
         .get_or_init(|| {
-            acacia_scripting_core::field_map::load_field_map(
+            acacia_script_fields::field_map::load_field_map(
                 &woven_metadata_dir(assembly_dll).join("field_map.bin"),
             )
             .expect("field_map.bin emitted for the woven fixture must load")

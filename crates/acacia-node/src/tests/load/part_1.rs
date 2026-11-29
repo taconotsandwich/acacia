@@ -34,9 +34,9 @@ struct GenericReferenceOwner {
 
 #[cfg(feature = "managed-scripting")]
 fn canonical_field_blob(
-    entry: acacia_scripting_core::field_map::FieldBlobEntry,
-) -> acacia_scripting_core::field_map::FieldBlobEntry {
-    acacia_scripting_core::field_map::seal_script_layout_fingerprint(entry).unwrap()
+    entry: acacia_script_fields::field_map::FieldBlobEntry,
+) -> acacia_script_fields::field_map::FieldBlobEntry {
+    acacia_script_fields::field_map::seal_script_layout_fingerprint(entry).unwrap()
 }
 
 fn setup_world() -> World {

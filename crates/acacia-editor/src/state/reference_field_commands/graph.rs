@@ -63,7 +63,7 @@ impl EditorState {
             .dynamic_fields
             .iter()
             .filter(|field| {
-                field.kind != acacia_scripting_core::field_map::DynamicFieldKind::Scalar
+                field.kind != acacia_script_fields::field_map::DynamicFieldKind::Scalar
                     && field.contains_reference_rid()
             })
             .map(|field| field.name.clone())

@@ -1,14 +1,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind,
 };
-use acacia_scripting_core::reference_table::{
+use acacia_script_fields::reference_table::{
     ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
 use acacia_scripting_core::script_packet::wire::{
     DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding,
     DynamicFieldRecord, FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB,
@@ -18,7 +17,11 @@ use acacia_scripting_core::script_packet::wire::{
     RESOLVED_REFERENCE_FLAG_NULL, ReferenceRole, ResolvedReferenceRecord, WireRange, read_u32,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
+use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
+use {
+    acacia_script_fields::field_map::FieldStorage,
+    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+};
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::owner::{
@@ -427,7 +430,7 @@ fn collect_reference(
 
 fn selected_dynamic_fields<'a>(
     blob: &'a FieldBlobEntry,
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
     requested_ids: &[u32],
     flags: u16,
 ) -> PacketResult<Vec<(u32, &'a DynamicFieldEntry)>> {

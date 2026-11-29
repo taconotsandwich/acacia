@@ -159,7 +159,7 @@ fn attach_installs_authored_ecs_blob_before_awake() {
     enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -237,7 +237,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         label_default.extend_from_slice(b"Ready");
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,
@@ -303,7 +303,7 @@ fn attach_hydrates_pending_dynamic_fields() {
         label_default.extend_from_slice(b"Default");
         scope.with_mut(|world| {
             world.insert_resource(FieldMapResource::from_entries(vec![
-                acacia_scripting_core::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+                acacia_script_fields::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
                     type_id: TYPE_ID.0,
                     layout_fingerprint: 0,
                     network_schema_id: 0,

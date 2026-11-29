@@ -77,7 +77,7 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
             .unwrap();
         assert!(
             table
-                .get(acacia_scripting_core::ReferenceId::new(reference_id).unwrap())
+                .get(acacia_script_fields::ReferenceId::new(reference_id).unwrap())
                 .is_some()
         );
         assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > initial_epoch);

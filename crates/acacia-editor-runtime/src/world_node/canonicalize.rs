@@ -9,8 +9,8 @@ use acacia_node::{
     InstanceRootMeta, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
     ScriptSchemas, expand_all_instances_with_schemas,
 };
-use acacia_script_cs::field_map::FieldMapResource;
-use acacia_scripting_core::ScriptReferenceFieldRegistry;
+use acacia_script_fields::ScriptReferenceFieldRegistry;
+use acacia_script_fields::field_map::FieldMapResource;
 
 /// Expand every node `instance` in a project-authored world.
 ///

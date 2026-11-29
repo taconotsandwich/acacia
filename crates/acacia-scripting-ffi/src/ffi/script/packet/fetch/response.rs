@@ -1,7 +1,7 @@
 fn resolve_references(
     world: &World,
     owner: OwnerKey,
-    field_ids: &acacia_scripting_core::script_packet::DeterministicFieldIds,
+    field_ids: &acacia_script_fields::field_map::DeterministicFieldIds,
     payload: &ReferencePayload,
     requested_ids: &[u32],
     flags: u16,

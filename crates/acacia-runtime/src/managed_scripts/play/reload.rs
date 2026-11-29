@@ -358,15 +358,15 @@ pub(super) fn install_reload_pending_fields(
     if intents.is_empty() {
         return;
     }
-    acacia_scripting_core::PendingScriptFields::register(world);
+    acacia_script_fields::PendingScriptFields::register(world);
     for intent in intents {
         if let Some(pending) =
-            world.get_component_mut::<acacia_scripting_core::PendingScriptFields>(intent.entity)
+            world.get_component_mut::<acacia_script_fields::PendingScriptFields>(intent.entity)
         {
             pending.insert_existing_native(intent.script_type_name.clone());
             pending.set_enabled(&intent.script_type_name, intent.enabled);
         } else {
-            let mut pending = acacia_scripting_core::PendingScriptFields::default();
+            let mut pending = acacia_script_fields::PendingScriptFields::default();
             pending.insert_existing_native(intent.script_type_name.clone());
             pending.set_enabled(&intent.script_type_name, intent.enabled);
             world.add_component(intent.entity, pending);

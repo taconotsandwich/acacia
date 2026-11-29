@@ -1,4 +1,4 @@
-use acacia_scripting_core::field_map::DYNAMIC_TAG_AGGREGATE;
+use acacia_script_fields::field_map::DYNAMIC_TAG_AGGREGATE;
 
 use super::test_support::*;
 use super::*;

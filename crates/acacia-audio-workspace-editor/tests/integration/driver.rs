@@ -6,7 +6,7 @@ use acacia_loader::{
     loader::{AssetLoader, LoadContext},
 };
 use acacia_runtime::NativeScriptHost;
-use acacia_scripting_core::PendingScriptFields;
+use acacia_script_fields::PendingScriptFields;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
     WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus,

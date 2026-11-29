@@ -233,7 +233,7 @@ instance = "assets/node-assets/middle.acacia"
     ctx.script_reference_fields
         .register_script(
             "my_game::Follower",
-            vec![acacia_scripting_core::ScriptReferenceField::direct(
+            vec![acacia_script_fields::ScriptReferenceField::direct(
                 "target",
             )],
         )
@@ -407,8 +407,8 @@ dimension = "general"
     let output = ctx.build_dir.join("scripts-native");
     std::fs::create_dir_all(&output).unwrap();
     let type_id = 8616584889046387480u64;
-    let field_entry = acacia_scripting_core::field_map::seal_script_layout_fingerprint(
-        acacia_scripting_core::field_map::FieldBlobEntry {
+    let field_entry = acacia_script_fields::field_map::seal_script_layout_fingerprint(
+        acacia_script_fields::field_map::FieldBlobEntry {
             network_schema_id: 0,
             type_id,
             layout_fingerprint: 0,
@@ -422,7 +422,7 @@ dimension = "general"
     )
     .unwrap();
     let mut field_map = b"ACSF".to_vec();
-    field_map.extend_from_slice(&acacia_scripting_core::field_map::FIELD_MAP_V1.to_le_bytes());
+    field_map.extend_from_slice(&acacia_script_fields::field_map::FIELD_MAP_V1.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&field_entry.type_id.to_le_bytes());

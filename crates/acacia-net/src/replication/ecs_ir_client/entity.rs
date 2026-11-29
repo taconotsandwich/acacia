@@ -2,11 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_script_fields::reference_table::ScriptReferenceTable;
 use acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback;
-use acacia_scripting_core::reference_table::ScriptReferenceTable;
-use acacia_scripting_core::{
-    ManagedScriptEntry, ManagedScriptStore, PendingScriptFieldOrigin, PendingScriptFields,
-    ScriptTypeId,
+use {
+    acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
+    acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeId},
 };
 
 use super::super::entity::NetworkEntityId;

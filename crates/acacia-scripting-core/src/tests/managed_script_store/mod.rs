@@ -1,6 +1,6 @@
 use super::*;
-use crate::dynamic_script_fields::DynamicFieldValue;
-use crate::script_host::{CallbackMask, GCHandle};
+use acacia_script_fields::dynamic_script_fields::DynamicFieldValue;
+use {crate::script_host::CallbackMask, acacia_script_fields::reference_table::GCHandle};
 
 fn entry(entity: Entity, handle: u64, fixed: &[u8]) -> ManagedScriptEntry {
     ManagedScriptEntry::new(

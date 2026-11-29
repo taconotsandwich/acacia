@@ -8,10 +8,6 @@ use acacia_app::App;
 use acacia_binary::{Table, binary_value::encode_table};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_runtime::install_pending_script_attach_pass;
-use acacia_scripting_core::{
-    PendingScriptFields, ScriptTypeMap,
-    dispatch::{ManagedPlayDispatcher, ScriptDispatchScope},
-};
 use tracing::{
     Event, Level, Subscriber,
     field::{Field, Visit},
@@ -19,6 +15,13 @@ use tracing::{
 use tracing_subscriber::{
     Layer,
     layer::{Context, SubscriberExt},
+};
+use {
+    acacia_script_fields::PendingScriptFields,
+    acacia_scripting_core::{
+        ScriptTypeMap,
+        dispatch::{ManagedPlayDispatcher, ScriptDispatchScope},
+    },
 };
 
 use crate::{

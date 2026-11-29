@@ -6,7 +6,7 @@ use acacia_api_desc::{
     FieldId, ReferenceContract, ReferenceImplementer,
 };
 use acacia_node::{NodeData, SerializedReferenceEntry, SerializedReferenceTable};
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DynamicFieldDefault,
     DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID,
     FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,

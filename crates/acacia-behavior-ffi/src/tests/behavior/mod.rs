@@ -12,9 +12,12 @@ use acacia_behavior::{
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{
-    CallbackMask, FfiEntity, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot,
-    ScriptTypeId, StatusCode,
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{
+        CallbackMask, FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+        StatusCode,
+    },
 };
 
 use super::access::remove_owner_instances;

@@ -2,8 +2,9 @@ use acacia_app::{App, Plugin};
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::{
-    ManagedScriptStore, PendingScriptFields, ScriptMutationJournal, ScriptReferenceTable,
+use {
+    acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
+    acacia_scripting_core::{ManagedScriptStore, ScriptMutationJournal},
 };
 
 use super::super::bridge::ReplicationBridgeSession;

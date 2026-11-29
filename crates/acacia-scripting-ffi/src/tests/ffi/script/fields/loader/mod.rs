@@ -1,4 +1,4 @@
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};

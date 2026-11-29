@@ -1,6 +1,6 @@
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };

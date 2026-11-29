@@ -336,7 +336,7 @@ fn parent_assignment_status(
         }
         Ok(()) => {}
     }
-    if !crate::node_guard::edge_allowed(world, child, parent) {
+    if !acacia_script_fields::node_guard::edge_allowed(world, child, parent) {
         return StatusCode::DimensionMismatch;
     }
     StatusCode::Ok
@@ -407,10 +407,10 @@ pub fn enqueue(command: CoreCommand) {
 ///
 /// Returns `None` when the write is permitted (no marker, or a matching
 /// dimensional marker) and the caller should proceed with its insert/enqueue.
-/// `transform_dim` is a [`crate::node_guard`] wire code.
+/// `transform_dim` is a [`acacia_script_fields::node_guard`] wire code.
 pub fn guard_transform_insert(entity: Entity, transform_dim: u8) -> Option<StatusCode> {
     match with_world(|world| {
-        crate::node_guard::transform_insert_allowed(world, entity, transform_dim)
+        acacia_script_fields::node_guard::transform_insert_allowed(world, entity, transform_dim)
     }) {
         Some(true) => None,
         Some(false) => {

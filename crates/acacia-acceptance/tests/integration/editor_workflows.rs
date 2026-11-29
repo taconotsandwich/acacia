@@ -12,7 +12,7 @@ use acacia_editor::{
     state::AssetLifecycleState,
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FIELD_MAP_V1, FieldBlobEntry, seal_script_layout_fingerprint,
 };
 use std::collections::BTreeMap;

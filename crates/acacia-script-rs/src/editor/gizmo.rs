@@ -1,4 +1,4 @@
-use acacia_scripting_core::authored_fields::AuthoredScriptFields;
+use acacia_script_fields::authored_fields::AuthoredScriptFields;
 use alloc::{
     format,
     string::{String, ToString},

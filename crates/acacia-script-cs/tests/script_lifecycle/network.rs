@@ -105,7 +105,7 @@ fn fixture(
         acacia_scripting_ffi::systems::run_script_dispatch_scope_dyn,
     ));
     let fields =
-        acacia_scripting_core::field_map::load_named_field_map(&woven_metadata_dir(assembly))
+        acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir(assembly))
             .unwrap();
     assert!(
         fields
@@ -120,8 +120,8 @@ fn fixture(
     selected_fields.register_name(ACTOR.to_owned(), managed_script_type_id(ACTOR).0);
     insert_script_field_metadata(&mut world, selected_fields);
     acacia_node::ensure_node_runtime(&mut world);
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
-    acacia_scripting_core::ScriptReferenceTable::register(&mut world);
+    acacia_script_fields::PendingScriptFields::register(&mut world);
+    acacia_script_fields::ScriptReferenceTable::register(&mut world);
     world.insert_resource(NetworkEntityMappings::new());
     world.insert_resource(NetworkEntityRegistry::new());
     let mut loader = AssetServer::new();

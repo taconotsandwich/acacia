@@ -19,7 +19,7 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
     crate::retain_managed_pinvoke_exports();
     let scripts_dir = build_managed_reference_scripts();
-    let field_map = acacia_scripting_core::field_map::load_named_field_map(scripts_dir.path())
+    let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load ScriptTestAssembly metadata with a generic reference implementation");
     let script_layout = field_map
         .get_by_name(SCRIPT)

@@ -33,13 +33,8 @@ const SERIALIZED_REFERENCE_ROOT_SCRIPT: &str = "Game.ReferenceRoot";
 const SERIALIZED_REFERENCE_ROOT_SCRIPT_TYPE: u64 = 0xa102;
 
 #[cfg(feature = "managed-scripting")]
-fn serialized_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
-    use acacia_scripting_core::field_map::{
-        seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-        FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId,
-        ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind,
-        FIELD_TAG_REFERENCE_RID,
-    };
+fn serialized_reference_field_map() -> acacia_script_fields::field_map::FieldMapResource {
+    use acacia_script_fields::field_map::{seal_field_map_metadata_layout_fingerprints, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID};
 
     const TYPE_ID: u64 = 0xa100;
     let mut field_map = FieldMapResource::from_metadata(
@@ -150,16 +145,16 @@ const REFERENCE_SCRIPT_TYPE: u64 = 0x3b05_464c_d96e_ae90;
 const REFERENCE_SCRIPT_NAME: &str = "Game.ReferenceHolder";
 
 #[cfg(feature = "managed-scripting")]
-fn missing_type_reference_field_map() -> acacia_scripting_core::field_map::FieldMapResource {
+fn missing_type_reference_field_map() -> acacia_script_fields::field_map::FieldMapResource {
     reference_holder_field_map(missing_type_reference_metadata())
 }
 
 #[cfg(feature = "managed-scripting")]
 fn reference_holder_field_map(
-    metadata: acacia_scripting_core::field_map::FieldMapMetadata,
-) -> acacia_scripting_core::field_map::FieldMapResource {
-    let mut field_map = acacia_scripting_core::field_map::FieldMapResource::from_metadata(
-        acacia_scripting_core::field_map::seal_field_map_metadata_layout_fingerprints(metadata)
+    metadata: acacia_script_fields::field_map::FieldMapMetadata,
+) -> acacia_script_fields::field_map::FieldMapResource {
+    let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_metadata(
+        acacia_script_fields::field_map::seal_field_map_metadata_layout_fingerprints(metadata)
             .unwrap(),
     );
     field_map.register_name(REFERENCE_SCRIPT_NAME.to_string(), REFERENCE_SCRIPT_TYPE);
@@ -167,14 +162,8 @@ fn reference_holder_field_map(
 }
 
 #[cfg(feature = "managed-scripting")]
-fn missing_type_reference_metadata() -> acacia_scripting_core::field_map::FieldMapMetadata {
-    use acacia_scripting_core::field_map::{
-        AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-        DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding,
-        ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
-        ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32,
-        FIELD_TAG_REFERENCE_RID,
-    };
+fn missing_type_reference_metadata() -> acacia_script_fields::field_map::FieldMapMetadata {
+    use acacia_script_fields::field_map::{AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID};
 
     let aggregate_layout = vec![
         AggregateLeaf {
@@ -418,10 +407,10 @@ fn missing_type_reference_metadata() -> acacia_scripting_core::field_map::FieldM
 #[cfg(feature = "managed-scripting")]
 fn install_script_field_map(
     world: &mut World,
-    field_map: acacia_scripting_core::field_map::FieldMapResource,
+    field_map: acacia_script_fields::field_map::FieldMapResource,
 ) {
-    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
-    acacia_scripting_core::field_map::replace_script_reference_fields(
+    let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
+    acacia_script_fields::field_map::replace_script_reference_fields(
         &mut reference_fields,
         None,
         &field_map,

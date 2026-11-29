@@ -79,7 +79,7 @@ fn nativeaot_parity_scenario() {
 
     assert!(
         world
-            .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+            .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
             .is_some(),
         "NativeAOT initialization must load the Weaver-authored field map"
     );

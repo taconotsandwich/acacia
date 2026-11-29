@@ -1,5 +1,5 @@
-use acacia_scripting_core::field_map::validate_dynamic_field_payload;
-use acacia_scripting_core::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+use acacia_script_fields::field_map::validate_dynamic_field_payload;
+use acacia_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 
 use super::super::entity::NetworkEntityId;
 use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptReplicationCatalog};

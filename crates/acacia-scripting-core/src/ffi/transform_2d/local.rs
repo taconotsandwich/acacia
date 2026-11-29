@@ -71,7 +71,7 @@ fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
 
     // The dimension marker is authoritative: refuse to insert a 2D transform
     // onto a general or 3D node.
-    if let Some(status) = access::guard_transform_insert(e, crate::node_guard::DIMENSION_2D) {
+    if let Some(status) = access::guard_transform_insert(e, acacia_script_fields::node_guard::DIMENSION_2D) {
         return status;
     }
 

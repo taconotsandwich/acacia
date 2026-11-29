@@ -1,14 +1,17 @@
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::field_map::{
+use acacia_script_fields::field_map::{
     FieldMapResource, SerializedTypeOwnerKind, canonicalize_authored_script_table,
     validate_dynamic_field_payload,
 };
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{
-    DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, PendingScriptFieldOrigin,
-    PendingScriptFields, ReferencePayload, ScriptReferenceTable,
+use {
+    acacia_script_fields::{
+        DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
+        ReferencePayload, ScriptReferenceTable,
+    },
+    acacia_scripting_core::ManagedScriptStore,
 };
 
 pub(super) fn align_up(value: usize, align: usize) -> Option<usize> {
@@ -340,7 +343,7 @@ pub(super) fn resolve_pending_script_fields(
             }
             PendingLayer::Authored(table) => {
                 let mut resolved = entry.default_blob.clone();
-                acacia_scripting_core::field_map::try_apply_value_table_to_blob(
+                acacia_script_fields::field_map::try_apply_value_table_to_blob(
                     table,
                     &entry.fields,
                     &mut resolved,
@@ -368,7 +371,7 @@ pub(super) fn resolve_pending_script_fields(
                     continue;
                 };
                 let bytes =
-                    acacia_scripting_core::field_map::dynamic_value_to_binary(value, dynamic_entry)
+                    acacia_script_fields::field_map::dynamic_value_to_binary(value, dynamic_entry)
                         .ok_or_else(|| {
                             set_last_error("authored dynamic script field has an invalid value");
                             StatusCode::InvalidArgument

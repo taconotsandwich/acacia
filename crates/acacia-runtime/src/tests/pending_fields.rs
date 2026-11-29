@@ -52,9 +52,9 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     install_test_script_dispatch_scope(&mut world);
 
     // Register WITH clone glue, then stage authored fields on the source.
-    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    acacia_script_fields::PendingScriptFields::register(&mut world);
     let source = world.spawn();
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     let field_payload = test_authored_fields(&[("speed", acacia_binary::Value::Float(7.5))]);
     pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), field_payload.clone());
     world.add_component(source, pending);
@@ -81,10 +81,10 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     assert_eq!(src_reqs[0].1, field_payload);
 
     let source_pending = world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(source)
+        .get_component::<acacia_script_fields::PendingScriptFields>(source)
         .expect("failed source attach remains pending");
     let clone_pending = world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(clone)
+        .get_component::<acacia_script_fields::PendingScriptFields>(clone)
         .expect("failed clone attach remains pending");
     assert_eq!(source_pending.scripts, clone_pending.scripts);
     assert!(!std::ptr::eq(&*source_pending, &*clone_pending));
@@ -163,18 +163,18 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     script_types.register_field_blob(type_id, 16, 16, 16);
     world.insert_resource(script_types);
 
-    let mut field_map = acacia_script_cs::field_map::FieldMapResource::from_entries(vec![
-        acacia_scripting_core::field_map::seal_script_layout_fingerprint(
-            acacia_scripting_core::field_map::FieldBlobEntry {
+    let mut field_map = acacia_script_fields::field_map::FieldMapResource::from_entries(vec![
+        acacia_script_fields::field_map::seal_script_layout_fingerprint(
+            acacia_script_fields::field_map::FieldBlobEntry {
                 network_schema_id: 0,
                 type_id: type_id.0,
                 layout_fingerprint: 0,
                 blob_size: 16,
                 blob_alignment: 16,
-                fields: vec![acacia_script_cs::field_map::FieldEntry {
+                fields: vec![acacia_script_fields::field_map::FieldEntry {
                     former_names: Vec::new(),
                     replication: Default::default(),
-                    type_tag: acacia_script_cs::field_map::FIELD_TAG_ASSET_REF,
+                    type_tag: acacia_script_fields::field_map::FIELD_TAG_ASSET_REF,
                     ecs_offset: 0,
                     name: "MusicLoop".to_string(),
                 }],
@@ -191,8 +191,8 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     install_test_managed_lifecycle_dispatcher(&mut world);
 
     let entity = world.spawn();
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         SCRIPT_NAME.to_string(),
         test_authored_fields(&[(
@@ -214,7 +214,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_none(),
         "pending script fields must still be consumed after attach"
     );
@@ -256,8 +256,8 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.Spawned".to_string(),
         empty_test_authored_fields(),
@@ -281,7 +281,7 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }
@@ -291,8 +291,8 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.ServerState".to_string(),
         empty_test_authored_fields(),
@@ -316,7 +316,7 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }
@@ -401,7 +401,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
             type_id,
             acacia_scripting_core::ManagedScriptEntry::new(
                 acacia_scripting_core::ScriptSlot::new(
-                    acacia_scripting_core::GCHandle(999),
+                    acacia_script_fields::GCHandle(999),
                     entity_bits,
                     acacia_scripting_core::CallbackMask::NONE,
                 ),
@@ -411,8 +411,8 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         )
         .unwrap();
     world.insert_resource(store);
-    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
-    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         "Game.Scripts.Spawned".to_string(),
         empty_test_authored_fields(),
@@ -436,7 +436,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     );
     assert!(
         world
-            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .get_component::<acacia_script_fields::PendingScriptFields>(entity)
             .is_some()
     );
 }

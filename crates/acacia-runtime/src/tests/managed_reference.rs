@@ -96,7 +96,7 @@ fn observe_managed_reference_retirements(
         match mode {
             MANAGED_REFERENCE_PROBE_RELOAD => {
                 let Some(table) =
-                    world.get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+                    world.get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
                 else {
                     return false;
                 };
@@ -107,7 +107,7 @@ fn observe_managed_reference_retirements(
                         _ => return false,
                     };
                     let Ok(reference_id) =
-                        acacia_scripting_core::ReferenceId::new(retired.reference_id)
+                        acacia_script_fields::ReferenceId::new(retired.reference_id)
                     else {
                         return false;
                     };
@@ -126,7 +126,7 @@ fn observe_managed_reference_retirements(
                 })
             }
             MANAGED_REFERENCE_PROBE_TEARDOWN => world
-                .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
+                .get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
                 .is_none(),
             _ => true,
         }

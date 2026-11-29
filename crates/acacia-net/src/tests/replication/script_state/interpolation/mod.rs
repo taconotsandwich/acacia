@@ -1,9 +1,11 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_scripting_core::{
-    ScriptFieldSnapshot,
-    field_map::{FieldBlobEntry, FieldEntry, ReplicationPolicy},
-    script_packet::wire::OwnerKey,
+use {
+    acacia_script_fields::{
+        ScriptFieldSnapshot,
+        field_map::{FieldBlobEntry, FieldEntry, ReplicationPolicy},
+    },
+    acacia_scripting_core::script_packet::wire::OwnerKey,
 };
 
 fn bytes(values: &[f32]) -> Vec<u8> {

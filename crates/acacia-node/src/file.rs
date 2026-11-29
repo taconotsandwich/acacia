@@ -19,7 +19,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 #[cfg(feature = "managed-scripting")]
-use acacia_scripting_core::{
+use acacia_script_fields::{
     ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
 };
 

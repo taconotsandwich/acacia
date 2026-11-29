@@ -2,11 +2,13 @@ use super::rpc::{pair, target};
 use super::*;
 use crate::ffi::{net_status, send_script_rpc_test};
 use crate::rpc::{ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
-use acacia_scripting_core::{
-    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-    StatusCode,
-    ffi::world_ptr::{cross_world, enter_world},
-    script_commands::{DeferredWorldScope, flush_core_commands},
+use {
+    acacia_script_fields::GCHandle,
+    acacia_scripting_core::{
+        CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
+        ffi::world_ptr::{cross_world, enter_world},
+        script_commands::{DeferredWorldScope, flush_core_commands},
+    },
 };
 
 fn fixture() -> (App, acacia_core::Entity, u64) {

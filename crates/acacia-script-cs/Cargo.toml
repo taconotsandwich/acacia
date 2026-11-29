@@ -291,6 +291,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-http-ffi = { path = "../acacia-http-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -346,7 +347,8 @@ acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-script-rs = { path = "../acacia-script-rs" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
-acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring", "dimension-2d", "dimension-3d"] }
+acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
 crossbeam-channel.workspace = true
 glam.workspace = true
 xxhash-rust.workspace = true

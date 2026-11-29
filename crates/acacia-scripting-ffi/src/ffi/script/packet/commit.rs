@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_ecs::World;
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::revision::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::transaction::{PreparedCommitHandle, terminal_digest};
@@ -10,7 +10,7 @@ use acacia_scripting_core::script_packet::wire::{
     WireRange, WireRecord,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
+use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
 
 use super::super::handles::collect_live_gc_handles;
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};

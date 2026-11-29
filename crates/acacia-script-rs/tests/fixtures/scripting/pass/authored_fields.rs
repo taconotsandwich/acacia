@@ -2,7 +2,7 @@ use acacia_script_rs::__private::DeserializeFields;
 use acacia_script_rs::{data, inspector_attribute, script};
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
-use acacia_scripting_core::AuthoredScriptFields;
+use acacia_script_fields::AuthoredScriptFields;
 
 #[inspector_attribute]
 struct Slider {

@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use acacia_app::{App, ControlledClock};
 use acacia_ecs::{Name, World};
 use acacia_runtime::NativeScriptHost;
+use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::NodeRef;
-use acacia_scripting_core::PendingScriptFields;
 use acacia_test::{FailureKind, TestFailure, TestHost, TestResult, TestStatus, native};
 
 use super::ApplicationHost;

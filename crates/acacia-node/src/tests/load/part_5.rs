@@ -1,13 +1,13 @@
 #[cfg(all(feature = "scripting", feature = "dimension-3d"))]
 #[test]
 fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map() {
-    use acacia_scripting_core::PendingScriptFields;
+    use acacia_script_fields::PendingScriptFields;
 
     let mut world = setup_world();
     PendingScriptFields::register(&mut world);
     NodeInstance::register(&mut world);
     NodeInstanceSource::register(&mut world);
-    let mut reference_fields = acacia_scripting_core::ScriptReferenceFieldRegistry::new();
+    let mut reference_fields = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     reference_fields
         .register_script("game::Enemy", Vec::new())
         .unwrap();

@@ -225,7 +225,7 @@ pub(super) fn script_owner_removed(
     attachment_identity: u64,
 ) -> Result<Revision, RevisionExhausted> {
     let layout_id = world
-        .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
         .and_then(|fields| fields.script_packet_layout_id(type_id).ok());
     if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
         if let Some(layout_id) = layout_id {
