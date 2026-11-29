@@ -25,6 +25,9 @@ pub(super) fn compile_metal_variants(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<Vec<MetalVariantArtifact>, ShaderLibraryBuildError> {
+    if variants.is_empty() {
+        return Ok(Vec::new());
+    }
     if variants.iter().any(|variant| !variant.overrides.is_empty()) {
         return Err(
             "direct Metal packages require every pipeline override to be expanded into a build-time shader variant"

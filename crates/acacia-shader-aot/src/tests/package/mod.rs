@@ -31,6 +31,28 @@ const METAL_BINDING_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
 }];
 
 #[test]
+fn empty_metal_library_is_baked_and_round_trips() {
+    let registries = crate::player_shader_registries::<&str>(&[]);
+    assert!(registries.is_empty());
+
+    for backends in [
+        &[ShaderBackend::Metal][..],
+        &[ShaderBackend::Metal, ShaderBackend::Wgpu][..],
+    ] {
+        let library = build_shader_library(&registries, backends).unwrap();
+        assert!(library.is_empty());
+
+        let encoded = library.encode().unwrap();
+        assert_eq!(
+            encoded.as_slice(),
+            acacia_shader::EMPTY_SHADER_LIBRARY.as_slice()
+        );
+        let decoded = ShaderLibrary::decode(&encoded).unwrap();
+        assert!(decoded.is_empty());
+    }
+}
+
+#[test]
 fn wgpu_library_is_baked_and_round_trips() {
     let library = build_shader_library(&[("fixture", SETS)], &[ShaderBackend::Wgpu]).unwrap();
     assert_eq!(library.len(), 1);
