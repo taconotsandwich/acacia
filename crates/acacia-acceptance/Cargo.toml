@@ -92,6 +92,7 @@ shell-overlays = [
     "acacia-terrain-editor/host",
     "acacia-terrain-editor/world-view",
     "acacia-tilemap-editor/plugin",
+    "acacia-tilemap-editor/host",
     "acacia-rendering-editor/host",
     "acacia-rendering-editor/test-control",
     "acacia-rendering2d-editor/world-view",
