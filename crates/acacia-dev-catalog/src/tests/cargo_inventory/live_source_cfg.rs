@@ -40,7 +40,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-process-supervisor:integration:none",
             "acacia-script-cs:dotnet_hosting:+dotnet",
             "acacia-script-cs:script_lifecycle:+dotnet",
-            "acacia-shader-aot:acacia_shader_aot:+acacia-rendering",
             "acacia-tween:admission_storage:+dimension-3d",
             "acacia-tween:hierarchy_reprovisioning:+dimension-3d",
             "acacia-tween:material_targets:+material",

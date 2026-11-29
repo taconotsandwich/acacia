@@ -1,11 +1,5 @@
 use super::*;
-
-#[cfg(feature = "acacia-rendering3d")]
-mod corpus;
-#[cfg(feature = "acacia-rendering3d")]
-mod light_layout;
-#[cfg(feature = "acacia-rendering3d")]
-mod pbr_shading;
+use acacia_shader::ShaderVariantSet;
 
 const GOOD_WGSL: &str = "fn ok() -> f32 { return 1.0; }\n";
 const BROKEN_WGSL: &str = "fn bad( -> f32 {\n";

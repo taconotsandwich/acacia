@@ -255,7 +255,7 @@ pub(crate) fn geometry_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLa
 // ---------------------------------------------------------------------------
 
 /// Billboard authoring source exposed only to the build-time AOT registry.
-#[cfg(feature = "shader-authoring")]
+#[cfg(any(feature = "shader-authoring", test))]
 pub const BILLBOARD_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/billboard.wgsl"));
 

@@ -152,12 +152,8 @@ pub(crate) fn step_colliding<E: TestEmitter>(
 }
 
 pub(crate) fn shader_library() -> acacia_shader::ShaderLibrary {
-    let registry = acacia_shader_aot::ENGINE_SHADER_REGISTRIES
-        .iter()
-        .find(|(owner, _)| *owner == "acacia-vfx")
-        .expect("the engine compiler registers VFX");
     acacia_shader_aot::build_shader_library(
-        std::slice::from_ref(registry),
+        &[("acacia-vfx", crate::shader_registry::SHADER_VARIANT_SETS)],
         &[acacia_shader_aot::ShaderBackend::Wgpu],
     )
     .expect("the VFX packages bake")

@@ -25,7 +25,7 @@ pub mod light_buffer;
 pub mod node_descriptors;
 pub mod render_feature;
 mod shader_package;
-#[cfg(feature = "shader-authoring")]
+#[cfg(any(feature = "shader-authoring", test))]
 pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;

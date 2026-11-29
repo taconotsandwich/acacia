@@ -33,7 +33,7 @@ mod plugin;
 mod random;
 mod render;
 mod render_gpu;
-#[cfg(feature = "shader-authoring")]
+#[cfg(any(feature = "shader-authoring", test))]
 mod shader_registry;
 mod simulate;
 mod space;

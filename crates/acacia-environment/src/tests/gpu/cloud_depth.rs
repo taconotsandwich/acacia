@@ -8,7 +8,8 @@ use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CloudQuality, SkyFeature};
 use acacia_render::{RenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec3, Vec4};
 
 use crate::{VolumetricClouds, cloud_render};
@@ -76,7 +77,9 @@ impl Fixture {
     }
 
     pub(super) fn with_app(gpu: &GpuDevice, mut app: App, camera: Entity, cloud: Entity) -> Self {
-        let mut registries = player_shader_registries(&["acacia-environment3d"]);
+        let mut registry = ShaderRegistry::default();
+        acacia_environment3d_shader_aot::register(&mut registry);
+        let mut registries = registry.registries;
         registries.extend([
             ("light", acacia_light3d::shader_registry::VARIANT_SETS),
             ("render", acacia_render::shader_registry::VARIANT_SETS),

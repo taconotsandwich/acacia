@@ -1,5 +1,8 @@
 mod ash;
 mod metadata;
+#[cfg(any(test, feature = "test-support"))]
+pub mod metal;
+#[cfg(not(any(test, feature = "test-support")))]
 mod metal;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,7 +20,7 @@ use sha2::{Digest, Sha256};
 
 use acacia_shader_groups::CrateRegistry;
 
-use crate::{ENGINE_SHADER_REGISTRIES, ProjectShaderSource, compose_project_shader};
+use crate::{ProjectShaderSource, compose_project_shader};
 
 pub use metadata::{EntryMetadata, PreparedVariant, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
@@ -108,12 +111,6 @@ impl From<acacia_process_supervisor::ProcessRunError> for ShaderLibraryBuildErro
 pub struct BuiltProjectShader {
     pub library_key: String,
     pub asset: Option<Shader>,
-}
-
-pub fn build_engine_shader_library(
-    backends: &[ShaderBackend],
-) -> Result<ShaderLibrary, ShaderLibraryBuildError> {
-    build_shader_library(ENGINE_SHADER_REGISTRIES, backends)
 }
 
 pub fn build_shader_library(

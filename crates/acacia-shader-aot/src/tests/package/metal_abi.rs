@@ -1,5 +1,6 @@
 use super::*;
 use acacia_shader::ShaderVariantSet;
+use acacia_shader_test_support::threadgroup_argument_count;
 
 /// Two runtime-sized arrays; each entry point reads only its own length.
 const SOURCE: &str = r#"@group(0) @binding(0) var<storage, read_write> first: array<u32>;
@@ -71,24 +72,6 @@ fn every_sized_entry_point_lays_out_the_whole_sizes_struct() {
     }
 }
 
-fn threadgroup_argument_count(source: &str, symbol: &str) -> usize {
-    source
-        .split_once(&format!("kernel void {symbol}("))
-        .expect("emitted compute entry point")
-        .1
-        .split_once(") {")
-        .expect("entry point signature")
-        .0
-        .lines()
-        .filter(|line| {
-            line.trim()
-                .trim_start_matches(',')
-                .trim_start()
-                .starts_with("threadgroup ")
-        })
-        .count()
-}
-
 #[test]
 fn threadgroup_arguments_keep_entry_order_and_alignment() {
     const WGSL: &str = r#"
@@ -156,31 +139,4 @@ fn no_scratch() {
         acacia_rhi_metal::decode_metal_backend_abi(&encoded).unwrap(),
         abi
     );
-}
-
-#[cfg(feature = "acacia-water")]
-#[test]
-fn water_fft_abi_allocates_every_threadgroup_argument() {
-    let variants = super::super::metadata::prepare_variants(&crate::player_shader_registries(&[
-        "acacia-water",
-    ]))
-    .unwrap();
-    let (source, abi) = emit_variant(&variants[0]).unwrap();
-    let source = String::from_utf8(source).unwrap();
-    for entry in &abi.shader.entry_points {
-        let expected = match entry.extension.logical_entry_point.as_str() {
-            "evolve" => vec![],
-            "rows" | "columns" => vec![256 * 16; 2],
-            name => panic!("unexpected water entry point {name}"),
-        };
-        assert_eq!(
-            threadgroup_argument_count(&source, &entry.emitted_symbol),
-            expected.len()
-        );
-        assert_eq!(entry.extension.threadgroup_memory_lengths, expected);
-        assert_eq!(
-            entry.extension.workgroup_memory_size,
-            expected.iter().sum::<u32>()
-        );
-    }
 }

@@ -7,15 +7,36 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+acacia-lighting2d = ["dep:acacia-light2d", "dep:acacia-render2d", "acacia-render2d/lighting-2d", "acacia-terrain/render-2d"]
+
 [dependencies]
+acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring", "terrain2d"] }
 
 [lints]
 workspace = true
 
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["acacia-lighting2d"]
+
 [dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
-acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-image = { path = "../acacia-image" }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+glam.workspace = true
+half.workspace = true
+pollster.workspace = true

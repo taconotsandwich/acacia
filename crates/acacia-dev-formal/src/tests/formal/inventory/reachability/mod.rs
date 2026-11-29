@@ -304,7 +304,6 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
             "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
             "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
-            "acacia-shader-aot:library:lib:acacia_shader_aot:source=+acacia-rendering",
             "acacia-tween:integration-test:test:admission_storage:source=+dimension-3d",
             "acacia-tween:integration-test:test:hierarchy_reprovisioning:source=+dimension-3d",
             "acacia-tween:integration-test:test:material_targets:source=+material",

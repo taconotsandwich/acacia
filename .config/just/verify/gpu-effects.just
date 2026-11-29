@@ -5,7 +5,7 @@
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-particle-parity:
-    cargo test -p acacia-shader-aot --test integration --locked -- vfx_particles
+    cargo test -p acacia-vfx-shader-aot --features acacia-particles2d,acacia-particles3d --test integration --locked -- vfx_particles
 
 # Check VFX collisions against scene depth.
 [private, group("gpu")]
@@ -14,7 +14,7 @@ gpu-particle-parity:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-vfx-depth-collision:
-    cargo test -p acacia-shader-aot --test integration --locked -- vfx_depth_collision::
+    cargo test -p acacia-vfx-shader-aot --features acacia-particles2d,acacia-particles3d --test integration --locked -- vfx_depth_collision::
 
 # VFX GPU buffer-pool tests
 [private, group("gpu")]
@@ -59,7 +59,7 @@ gpu-tilemap-frame-upload:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d:
-    cargo test -p acacia-shader-aot --test integration --locked -- terrain2d::
+    cargo test -p acacia-terrain2d-shader-aot --features acacia-lighting2d --test integration --locked -- terrain2d::
 
 # Light2D plugin GPU bootstrap contract
 [private, group("gpu")]
@@ -77,7 +77,7 @@ gpu-light2d-plugin:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap3d:
-    cargo test -p acacia-shader-aot --test integration --locked -- tilemap3d_frame::
+    cargo test -p acacia-tilemap-shader-aot --features acacia-tilemap3d --test integration --locked -- tilemap3d_frame::
 
 # Water Stockham FFT cascades
 [private, group("gpu")]

@@ -1,18 +1,17 @@
 //! Engine shader corpus aggregation for AOT composition and validation.
 //!
 //! Every engine crate with authored WGSL declares its full shader surface as a
-//! static registry of [`ShaderVariantSet`]s. This crate pulls
-//! all of those registries into one place — [`ENGINE_SHADER_REGISTRIES`] —
-//! so build tooling can compose and naga-validate the entire engine shader
+//! static registry of [`ShaderVariantSet`]s. Composition roots collect those
+//! registries before asking this crate to compose and naga-validate a shader
 //! corpus without a GPU:
 //!
-//! * [`validate_engine_corpus`] — the whole-corpus build gate. Composes and
-//!   validates every registered variant of every crate, aggregating ALL
-//!   failures (it does not stop at the first broken set).
+//! * [`validate_registries`] — the whole-corpus build gate. Composes and
+//!   validates every supplied variant of every crate, aggregating ALL failures
+//!   (it does not stop at the first broken set).
 //! * [`validate_wgsl_source`] — pack-time validation of a project's `.wgsl`
 //!   assets, with `#import` resolution against the project's other packed
 //!   shader assets and the public `@acacia/` ABI modules.
-//! * [`emit_corpus`] / [`write_artifact_tree`] — per-target AOT emission of
+//! * [`emit_registries`] / [`write_artifact_tree`] — per-target AOT emission of
 //!   the validated corpus (MSL source, SPIR-V words) and the staging
 //!   primitive used only by the per-package corpus tests to lay artifacts
 //!   out on disk.
@@ -21,17 +20,12 @@
 //! dependency graph; `tests/integration/runtime_graph.rs` pins that
 //! invariant.
 //!
-//! Each engine package's feature turns on the crates whose shaders that
-//! package bakes, so a host compiles only its own packages' registries.
-
-#![cfg(feature = "acacia-rendering")]
 #![forbid(unsafe_code)]
 
 mod emit;
-#[cfg(feature = "acacia-rendering3d")]
-mod material_instance;
-#[cfg(feature = "acacia-rendering3d")]
-mod material_shader;
+#[cfg(any(test, feature = "test-support"))]
+pub mod package;
+#[cfg(not(any(test, feature = "test-support")))]
 mod package;
 mod project;
 mod selection;
@@ -42,86 +36,22 @@ use std::fmt;
 use acacia_shader::{VariantValidationError, validate_variant_set};
 use acacia_shader_groups::CrateRegistry;
 
-#[cfg(test)]
-use acacia_shader::ShaderVariantSet;
-
 pub use acacia_shader::ComposedVariant;
 pub use emit::{
     BindingArraySize, BindingType, EmissionError, EmissionFailure, EmissionReport, EmitTarget,
     EmittedArtifact, EmittedEntryPoint, EntryPointStage, ReflectedBinding, ReflectedEntryPoint,
     ReflectedGroup, StorageTextureAccess, TextureSampleType, TextureViewDimension,
-    VariantReflection, emit_corpus, emit_registries, write_artifact_tree,
+    VariantReflection, emit_registries, write_artifact_tree,
 };
-#[cfg(feature = "acacia-rendering3d")]
-pub use material_instance::compile_material_instance_descriptor;
-#[cfg(feature = "acacia-rendering3d")]
-pub use material_shader::compile_material_shader_descriptor;
 pub use package::{
     BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderBackend, ShaderLibraryBuildError,
-    build_engine_shader_library, build_player_shader_library, build_shader_library,
-    prepare_variant,
+    build_player_shader_library, build_shader_library, prepare_variant,
 };
 pub use project::{
     CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource,
     SURFACE_SHADER_IMPORT, compose_project_shader, project_shader_abi_digest, validate_wgsl_source,
 };
 pub use selection::player_shader_registries;
-
-/// Every engine shader variant registry the enabled packages bake, one entry
-/// per crate with authored WGSL. With every package enabled this is the
-/// complete engine shader surface: all modules are compiled into the binary
-/// and declared here, and packed content composes no further engine variants.
-pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
-    #[cfg(feature = "acacia-environment3d")]
-    (
-        "acacia-environment",
-        acacia_environment3d_shader_aot::VARIANT_SETS,
-    ),
-    #[cfg(feature = "acacia-lighting2d")]
-    (
-        "acacia-lighting2d",
-        acacia_light2d::shader_registry::VARIANT_SETS,
-    ),
-    #[cfg(feature = "acacia-rendering3d")]
-    (
-        "acacia-light3d",
-        acacia_light3d::shader_registry::VARIANT_SETS,
-    ),
-    #[cfg(feature = "acacia-rendering3d")]
-    ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-    #[cfg(feature = "acacia-rendering3d")]
-    ("acacia-material", acacia_material::SHADER_VARIANT_SETS),
-    #[cfg(feature = "acacia-post")]
-    ("acacia-post", acacia_post::shader_registry::VARIANT_SETS),
-    (
-        "acacia-render",
-        acacia_render::shader_registry::VARIANT_SETS,
-    ),
-    #[cfg(feature = "acacia-rendering2d")]
-    ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
-    #[cfg(feature = "acacia-rendering3d")]
-    (
-        "acacia-render3d",
-        acacia_render3d::shader_registry::VARIANT_SETS,
-    ),
-    #[cfg(feature = "acacia-terrain3d")]
-    ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
-    #[cfg(feature = "acacia-terrain2d")]
-    (
-        "acacia-terrain2d",
-        acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
-    ),
-    #[cfg(feature = "acacia-tilemap")]
-    ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
-    #[cfg(feature = "acacia-ui")]
-    (
-        "acacia-ui-paint",
-        acacia_ui_paint::shader_registry::VARIANT_SETS,
-    ),
-    ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
-    #[cfg(feature = "acacia-water")]
-    ("acacia-water", acacia_water_shader_aot::VARIANT_SETS),
-];
 
 /// One successfully composed and validated variant, without the composed
 /// WGSL text: just enough to identify it and key caches.
@@ -203,16 +133,7 @@ impl fmt::Display for CorpusError {
 
 impl std::error::Error for CorpusError {}
 
-/// Compose and validate every registered variant of every engine crate.
-///
-/// This is the pack-time build gate: a failure here means an engine shader
-/// that cannot compile on any device, so callers should fail the build with
-/// the aggregated report.
-pub fn validate_engine_corpus() -> Result<CorpusReport, CorpusError> {
-    validate_registries(ENGINE_SHADER_REGISTRIES)
-}
-
-/// [`validate_engine_corpus`] over an explicit registry list. Failures are
+/// Compose and validate an explicit registry list. Failures are
 /// aggregated across sets and crates rather than stopping at the first one
 /// (within one set, composition stops at that set's first broken variant).
 pub fn validate_registries(registries: &[CrateRegistry]) -> Result<CorpusReport, CorpusError> {

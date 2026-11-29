@@ -3,6 +3,8 @@ pub mod bundle;
 pub mod dlc;
 mod env_overrides;
 pub mod error;
+#[cfg(feature = "acacia-rendering")]
+mod package_shaders;
 pub mod platform;
 
 pub use build::{

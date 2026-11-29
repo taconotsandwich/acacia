@@ -41,8 +41,10 @@ pub(super) fn is_particle_effect_type_name(type_name: &str) -> bool {
 #[cfg(all(test, feature = "acacia-rendering"))]
 pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     eprintln!("validating engine shader corpus...");
-    let report =
-        acacia_shader_aot::validate_engine_corpus().map_err(|e| CliError::Other(e.to_string()))?;
+    let mut registry = acacia_shader_groups::ShaderRegistry::default();
+    crate::package_shaders::register(&mut registry);
+    let report = acacia_shader_aot::validate_registries(&registry.registries)
+        .map_err(|e| CliError::Other(e.to_string()))?;
     eprintln!("  engine shader corpus ok: {report}");
     Ok(())
 }
@@ -123,8 +125,12 @@ fn bake_shader_library(
             GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
         })
         .collect::<Vec<_>>();
-    let engine_registries =
-        acacia_shader_aot::player_shader_registries(ctx.engine_packages.enabled());
+    let mut registry = acacia_shader_groups::ShaderRegistry::default();
+    crate::package_shaders::register(&mut registry);
+    let engine_registries = acacia_shader_aot::player_shader_registries(
+        &registry.groups,
+        ctx.engine_packages.enabled(),
+    );
 
     let names = backends
         .iter()
@@ -316,9 +322,10 @@ impl ProjectMaterials {
                         descriptor.shader.id()
                     ))
                 })?;
-            let compiled =
-                acacia_shader_aot::compile_material_shader_descriptor(descriptor, source, &imports)
-                    .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
+            let compiled = acacia_rendering3d_shader_aot::compile_material_shader_descriptor(
+                descriptor, source, &imports,
+            )
+            .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
             let value = acacia_binary::to_value(&compiled)
                 .map_err(|error| CliError::Other(error.to_string()))?;
             project_assets
@@ -333,7 +340,7 @@ impl ProjectMaterials {
                     "material instance {id} references material shader {shader_id} that is not packed for this target"
                 ))
             })?;
-            let compiled = acacia_shader_aot::compile_material_instance_descriptor(
+            let compiled = acacia_rendering3d_shader_aot::compile_material_instance_descriptor(
                 descriptor, shader_id, shader,
             )
             .map_err(|error| CliError::Other(format!("material instance {id}: {error}")))?;

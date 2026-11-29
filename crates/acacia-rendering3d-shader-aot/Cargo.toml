@@ -1,0 +1,85 @@
+[package]
+name = "acacia-rendering3d-shader-aot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autobenches = false
+
+[features]
+gpu-timings = ["acacia-render/profiler-gpu"]
+acacia-lighting2d = [
+    "dep:acacia-light2d",
+    "dep:acacia-lighting2d-shader-aot",
+    "dep:acacia-render2d",
+    "dep:acacia-rendering2d-shader-aot",
+]
+acacia-water = ["dep:acacia-water", "dep:acacia-water-shader-aot"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
+acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
+acacia-line = { path = "../acacia-line", features = ["shader-authoring"] }
+acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["lighting-2d", "shader-authoring"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"] }
+acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot", optional = true }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-water = { path = "../acacia-water", features = ["runtime-render"], optional = true }
+acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
+naga = "=30.0.1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[[bench]]
+name = "pipeline_warmup"
+harness = false
+required-features = ["gpu-timings"]
+
+[[example]]
+name = "pipeline_warmup_latency"
+required-features = ["gpu-timings"]
+
+[[bench]]
+name = "subsurface_oracle"
+harness = false
+
+[[example]]
+name = "subsurface_counters"
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-binary = { path = "../acacia-binary" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-image = { path = "../acacia-image" }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
+acacia-post-shader-aot = { path = "../acacia-post-shader-aot" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-zone = { path = "../acacia-zone" }
+bytemuck.workspace = true
+criterion.workspace = true
+glam.workspace = true
+half.workspace = true
+pollster.workspace = true

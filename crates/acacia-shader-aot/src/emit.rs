@@ -1,6 +1,6 @@
 //! Per-target AOT emission over the validated engine shader corpus.
 //!
-//! [`emit_corpus`] compiles every composed variant of every registered
+//! [`emit_registries`] compiles every composed variant of every registered
 //! engine shader to backend artifacts: MSL source text (naga msl-out) and
 //! SPIR-V words (naga spv-out). The fixed codegen options mirror what wgpu's
 //! Metal and Vulkan HALs use at their defaults (robust bounds checks,
@@ -31,8 +31,6 @@ use std::path::{Path, PathBuf};
 use acacia_shader::validate_variant_set;
 
 use acacia_shader_groups::CrateRegistry;
-
-use crate::ENGINE_SHADER_REGISTRIES;
 
 use backends::{emit_msl, emit_spirv, parse_and_validate, resolve_overrides};
 
@@ -207,14 +205,9 @@ impl fmt::Display for EmissionError {
 
 impl std::error::Error for EmissionError {}
 
-/// Compile every composed variant of the engine corpus for each requested
-/// target. All failures are aggregated; success means every (variant,
-/// target) pair produced an artifact.
-pub fn emit_corpus(targets: &[EmitTarget]) -> Result<EmissionReport, EmissionError> {
-    emit_registries(ENGINE_SHADER_REGISTRIES, targets)
-}
-
-/// [`emit_corpus`] over an explicit registry list.
+/// Compile every composed variant in an explicit registry list for each
+/// requested target. All failures are aggregated; success means every
+/// (variant, target) pair produced an artifact.
 pub fn emit_registries(
     registries: &[CrateRegistry],
     targets: &[EmitTarget],

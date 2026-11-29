@@ -2,7 +2,7 @@
 // each because its job is to describe or produce content for both dimensions
 // in a single build. Every entry must be exercised -- a stale one would
 // silently license a real cross-dimension edge.
-pub(super) const DIMENSION_HUBS: [(&str, &str); 4] = [
+pub(super) const DIMENSION_HUBS: [(&str, &str); 3] = [
     (
         "acacia",
         "the facade is the Rust-library distribution surface; every engine \
@@ -19,9 +19,5 @@ pub(super) const DIMENSION_HUBS: [(&str, &str); 4] = [
         "acacia-editor-manifest",
         "an editor manifest enumerates both dimensions' engine packages; the \
          editor is never a single-dimension build",
-    ),
-    (
-        "acacia-shader-aot",
-        "default render-tests drives GPU scenes of both dimensions; baking hosts disable defaults and select package features",
     ),
 ];
