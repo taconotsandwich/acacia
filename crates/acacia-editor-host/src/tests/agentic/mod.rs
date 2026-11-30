@@ -385,13 +385,21 @@ fn runtime_state_is_published_as_it_changes() {
     services.shutdown_with_host();
 }
 
+/// Holds the session thread for 150 ms of the clock the test drives.
 #[agentic_tool("fixture.agentic.slow")]
 fn slow() {
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    super::board::TEST_CLOCK.set(
+        super::board::TEST_CLOCK
+            .get()
+            .map(|now| now + std::time::Duration::from_millis(150)),
+    );
 }
 
 #[test]
 fn a_step_that_holds_the_session_thread_is_reported_by_name() {
+    // Only the slow step moves the clock, so the quick one takes no time however
+    // loaded the machine is.
+    super::board::TEST_CLOCK.set(Some(std::time::Instant::now()));
     let services = fixture();
     let slow_events = |services: &Rc<EditorServices>| -> Value {
         let page = invoke(
