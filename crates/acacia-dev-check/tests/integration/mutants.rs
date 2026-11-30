@@ -305,6 +305,33 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
 }
 
 #[test]
+fn variant_only_package_runs_its_variant_steps_as_the_baseline() {
+    let root = repository();
+    let plan = concat!(
+        r#"{"steps":[{"id":"breadth.mutation-diff-fixture.device","env":{}},"#,
+        r#"{"id":"breadth.mutation-diff-fixture.full","env":{}},"#,
+        r#"{"id":"breadth.mutation-diff-fixture-other","env":{}}],"left_out":[]}"#,
+    );
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], plan, 0);
+    assert_failed_with("recorded variant package", &output, "cargo mutants failed");
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    let steps: Vec<_> = baseline
+        .lines()
+        .collect::<Vec<_>>()
+        .windows(2)
+        .filter(|pair| pair[0] == "--step")
+        .map(|pair| pair[1].to_string())
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "breadth.mutation-diff-fixture.device",
+            "breadth.mutation-diff-fixture.full"
+        ]
+    );
+}
+
+#[test]
 fn left_out_test_package_stops_before_baseline_or_cargo_mutants() {
     let root = repository();
     let plan = concat!(

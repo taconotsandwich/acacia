@@ -84,14 +84,37 @@ impl Gate {
     }
 
     pub(super) fn package(&self, name: &str) -> PackageGate {
-        let id = breadth_id(name);
-        if self.steps.contains_key(&id) {
-            PackageGate::In
-        } else if let Some(hosts) = self.left_out.get(&id) {
-            PackageGate::LeftOut(hosts.clone())
+        if self.steps.keys().any(|id| package_step(id, name)) {
+            return PackageGate::In;
+        }
+        let mut found = false;
+        let mut hosts = Vec::new();
+        for (id, missing_hosts) in &self.left_out {
+            if package_step(id, name) {
+                found = true;
+                hosts.extend(missing_hosts.iter().cloned());
+            }
+        }
+        if found {
+            hosts.sort();
+            hosts.dedup();
+            PackageGate::LeftOut(hosts)
         } else {
             PackageGate::Missing
         }
+    }
+
+    /// The breadth steps of `package` and each test package that run on this host, in id order.
+    pub(super) fn package_steps(&self, package: &str, test_packages: &[String]) -> Vec<String> {
+        let mut steps: Vec<String> = Vec::new();
+        for name in std::iter::once(package).chain(test_packages.iter().map(String::as_str)) {
+            for id in self.steps.keys().filter(|id| package_step(id, name)) {
+                if !steps.contains(id) {
+                    steps.push(id.clone());
+                }
+            }
+        }
+        steps
     }
 
     pub(super) fn admit(&self, names: &[String]) -> Vec<String> {
@@ -305,8 +328,12 @@ fn tiers(tiers: &str) -> Vec<String> {
     tiers.split_whitespace().map(str::to_owned).collect()
 }
 
-fn breadth_id(package: &str) -> String {
-    format!("breadth.{package}")
+/// A package's breadth steps are `breadth.<package>` and its variant or explicit rows,
+/// `breadth.<package>.<label>`. Package names never contain a dot.
+fn package_step(id: &str, package: &str) -> bool {
+    breadth_package(id)
+        .and_then(|rest| rest.strip_prefix(package))
+        .is_some_and(|label| label.is_empty() || label.starts_with('.'))
 }
 
 fn breadth_package(id: &str) -> Option<&str> {
