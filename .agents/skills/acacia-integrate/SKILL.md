@@ -54,7 +54,7 @@ When a lane reports done:
 
 4. **Lockfiles:** if the lane touched any manifest or lockfile, run
    `just deps lockfiles` on the merge.
-5. **Covering run:** run the acacia-verify skill's `covering.sh` on the
+5. **Covering run:** run the acacia-check skill's `covering.sh` on the
    merge. It must pass before `main` moves.
 6. **Move `main`** to the merge: `git merge --ff-only <merge>` on `main`.
 

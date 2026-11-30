@@ -18,7 +18,7 @@ otherwise.
 
 The workers are Linux containers, so the CI covers the Linux tiers. The
 `macos` and `windows` tiers run bare metal on those machines through
-`just check`, as the acacia-verify skill describes.
+`just check`, as the acacia-check skill describes.
 
 ## For every agent
 
@@ -43,7 +43,7 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
   the tier.
 - **`--command`** runs your own step list in one worker, for example
   `--command just check <tiers> --only <filter> --keep-going --log-dir /output/steps-0`.
-  The acacia-verify skill's `covering.sh` submits this form. A run's
+  The acacia-check skill's `covering.sh` submits this form. A run's
   outcome is the command's exit status. When you chain commands in
   `sh -c`, exit non-zero if any of them failed, or a failed command shows
   as a passed run.
@@ -64,7 +64,7 @@ Every session on this machine shares one queue and one run list. Take
 only your share of it:
 
 - **Not for light runs:** single-crate builds, lints, format, tests and
-  the repo checks run bare metal (the acacia-verify skill), never on the
+  the repo checks run bare metal (the acacia-check skill), never on the
   CI.
 - **No polling:** wait once with `just ci wait <id>` and read the result
   when it ends. Don't loop over `status` or `logs`, and don't stream

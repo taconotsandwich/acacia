@@ -18,7 +18,7 @@ hold the detail; the index at the end says when to read each one.
   agents work in parallel in theirs.
 - Build and check by platform, only through the repo's entry points:
   - **Light runs build bare metal on every platform:** single-crate
-    builds, lint, format and the repo checks in the acacia-verify skill.
+    builds, lint, format and the repo checks in the acacia-check skill.
   - **The covering check** runs on the shared CI on Linux
     (`just ci submit`), and bare metal on macOS and Windows, through
     `just check` and `just plan`.
@@ -67,6 +67,9 @@ Read the skill before acting in that situation.
   designing a system's API: read `.agents/skills/acacia-api/SKILL.md`.
 - Before committing, after rebasing, or when asked whether a change passes:
   read `.agents/skills/acacia-verify/SKILL.md`.
+- When running `just check`, `just plan`, `just lint`, `just deps
+  lockfiles` or `just packages sync`, or reading their output: read
+  `.agents/skills/acacia-check/SKILL.md`.
 - When a check, CI run or row is red, flaky or timing out: read
   `.agents/skills/acacia-red/SKILL.md`.
 - When submitting, watching or reading CI runs, or asked for CI status:

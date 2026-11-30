@@ -5,7 +5,7 @@
 # Frozen counts must match: growth and shrink both fail. Split or wrap
 # the source, replace a satisfied count with -, and delete rows with
 # both counts satisfied. Generated and vendored sources are exempt.
-.agents/skills/acacia-verify/scripts/covering.sh	-	1
+.agents/skills/acacia-check/scripts/covering.sh	-	1
 .config/just/ci/common.sh	-	15
 .config/just/ci/fixture.sh	-	7
 .config/just/ci/inputs.sh	-	8
