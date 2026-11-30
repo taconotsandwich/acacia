@@ -43,7 +43,10 @@ gate.
 - `--env <name>=<value>` (`check` only) sets a variable for the steps the
   tiers and filters keep, as if it were in the environment: a step's own
   env and unset still win, and the last value of a name wins. The
-  producers added to them, the probes and the check itself don't see it.
+  producers added to them get the variables only as one JSON object in
+  `ACACIA_CHECK_STEP_ENV`, so one that stages files beside the steps' test
+  executables can build them as the steps do; the probes and the check
+  itself don't see it.
   The check frees each build group's test executables once its steps end;
   those of a step given `--env` stay for the caller, as `just coverage`
   needs them.
