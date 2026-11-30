@@ -12,13 +12,12 @@ prove +args:
     [ -n "$action" ] || usage
     shift
     case "$action" in
-    kani)
+    kani|miri)
         [ "$#" -eq 0 ] || usage
-        exec just check {{host-tiers}} --skip-tier web --skip-tier no-std --skip-tier ios --skip-tier android --step kani.classification
-        ;;
-    miri)
-        [ "$#" -eq 0 ] || usage
-        exec just check {{host-tiers}} --skip-tier web --skip-tier no-std --skip-tier ios --skip-tier android --step soundness.miri
+        step=kani.classification
+        [ "$action" = kani ] || step=soundness.miri
+        for tier in {{cross-tiers}}; do set -- "$@" --skip-tier "$tier"; done
+        exec just check {{host-tiers}} "$@" --step "$step"
         ;;
     mutants) exec cargo run --quiet -p acacia-dev-check --locked -- mutants "$@" ;;
     *) usage ;;
