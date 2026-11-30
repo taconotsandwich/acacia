@@ -1,10 +1,13 @@
 //! Shared-texture presentation and logical idle/new-frame updates.
 
+use acacia_editor::play::FrameDescriptor;
 use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
+use acacia_editor_host::viewport_contract::Presentation;
 
 use super::{HEIGHT, WIDTH, first_difference, render, viewport};
 use crate::play_tick_workload::{shares_textures, sharing_session};
-use crate::viewport::gpu_ready_or_skip;
+use crate::viewport::{ViewportRenderer, gpu_ready_or_skip};
+use crate::viewport_world::shared_test_gpu;
 
 #[test]
 fn a_game_view_capture_equals_the_frame_the_play_session_draws_into_shared_textures() {
@@ -80,4 +83,59 @@ fn idle_and_new_play_frames_preserve_the_game_view_updates() {
             workload.sample_presented_frame();
         }
     }
+}
+
+#[test]
+fn the_game_view_holds_one_slot_between_frames_so_the_session_always_has_one_to_draw_into() {
+    let Some(gpu) = shared_test_gpu() else {
+        return;
+    };
+    let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu);
+    if !gpu_ready_or_skip(renderer.gpu_ready()) {
+        return;
+    }
+    if !shares_textures() {
+        eprintln!("skip: the device does not share textures");
+        return;
+    }
+    let descriptor = FrameDescriptor::new(1, WIDTH, HEIGHT).unwrap();
+    renderer
+        .frame_slot_exporter()
+        .expect("the renderer runs on a GPU")
+        .export(descriptor)
+        .expect("share the slot textures");
+    let temp = tempfile::tempdir().unwrap();
+    let ring = FrameRing::create(
+        &temp.path().join("game.ring"),
+        descriptor,
+        FrameStorage::Gpu,
+    )
+    .expect("create the ring");
+
+    // The test stands in for the session: it presents two frames, and the
+    // Game View shows each and reads it back, as the UI samples it.
+    for _ in 0..2 {
+        let slot = ring
+            .claim_write()
+            .expect("the session has a slot to draw into");
+        ring.commit_slot(slot);
+        assert!(
+            matches!(
+                renderer.present_ring_frame(&ring),
+                Presentation::Published(_)
+            ),
+            "the Game View shows the newest frame"
+        );
+        renderer
+            .read_presented_frame()
+            .expect("read the shown frame back");
+    }
+    // A frame the Game View has not shown yet takes a third slot.
+    let slot = ring.claim_write().expect("a slot for the unshown frame");
+    ring.commit_slot(slot);
+
+    assert!(
+        ring.claim_write().is_some(),
+        "the Game View kept a slot it neither shows nor samples, so the session drops its next frame"
+    );
 }
