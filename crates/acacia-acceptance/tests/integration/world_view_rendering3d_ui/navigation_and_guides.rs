@@ -5,6 +5,7 @@ use glam::Vec3;
 
 #[test]
 fn pick_node_at_selects_world_space_canvas3d() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(256, 256);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(entity, at(Vec3::ZERO));

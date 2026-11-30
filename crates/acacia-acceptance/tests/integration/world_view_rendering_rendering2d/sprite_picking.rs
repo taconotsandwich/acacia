@@ -13,6 +13,7 @@ use glam::Vec2;
 
 #[test]
 fn pick_2d_sprite_center_returns_node() {
+    crate::initialize_editor_registry();
     // 64px sprite, ppu 100 -> 0.64 world units, camera at origin. The center
     // pixel maps to world origin, which sits inside the centered sprite.
     let mut r = ViewportRenderer::new(256, 256);
@@ -26,6 +27,7 @@ fn pick_2d_sprite_center_returns_node() {
 
 #[test]
 fn pick_2d_sprite_misses_outside_bounds() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
@@ -38,6 +40,7 @@ fn pick_2d_sprite_misses_outside_bounds() {
 
 #[test]
 fn pick_2d_skips_a_sprite_inactive_in_the_hierarchy() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
@@ -50,6 +53,7 @@ fn pick_2d_skips_a_sprite_inactive_in_the_hierarchy() {
 
 #[test]
 fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
+    crate::initialize_editor_registry();
     // A tall sprite (16x128 px) rotated 90 deg becomes wide. A point that
     // would be inside the unrotated box (above center, along local +Y) ends
     // up outside the rotated OBB, and a point along the new wide axis lands
@@ -103,6 +107,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
 
 #[test]
 fn pick_2d_overlapping_sprites_topmost_layer_wins() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let lower =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
@@ -122,6 +127,7 @@ fn pick_2d_overlapping_sprites_topmost_layer_wins() {
 
 #[test]
 fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let back =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
@@ -140,6 +146,7 @@ fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
 
 #[test]
 fn pick_2d_skips_invisible_sprite() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let hidden =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
@@ -152,6 +159,7 @@ fn pick_2d_skips_invisible_sprite() {
 
 #[test]
 fn pick_2d_skips_unloaded_sprite() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     // Has a SpriteRenderer (so 2D mode triggers) but the sprite asset
     // never loads -> nothing visible, nothing to pick.
@@ -168,6 +176,7 @@ fn pick_2d_skips_unloaded_sprite() {
 
 #[test]
 fn pick_2d_pivot_override_shifts_hit_region() {
+    crate::initialize_editor_registry();
     // A sprite pivoted at its bottom-left corner extends up-and-right from
     // its position, so the point one quarter-width up-and-right is inside,
     // while the same point relative to a centered pivot would be near the
@@ -211,6 +220,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
 
 #[test]
 fn pick_2d_overlapping_y_sorted_sprites_picks_the_one_drawn_on_top() {
+    crate::initialize_editor_registry();
     // +Y up: the lower sprite stands in front.
     let front = Vec2::new(0.0, -0.1);
     let (picked, on_top) = pick_overlapping(
@@ -226,6 +236,7 @@ fn pick_2d_overlapping_y_sorted_sprites_picks_the_one_drawn_on_top() {
 
 #[test]
 fn pick_2d_overlapping_isometric_sprites_picks_the_one_drawn_on_top() {
+    crate::initialize_editor_registry();
     // The default projection sorts by x + y, so (0, -0.2) is in front.
     let front = Vec2::new(0.0, -0.2);
     let (picked, on_top) = pick_overlapping(
@@ -241,6 +252,7 @@ fn pick_2d_overlapping_isometric_sprites_picks_the_one_drawn_on_top() {
 
 #[test]
 fn pick_2d_translucent_sprite_over_an_opaque_one_of_its_order_wins() {
+    crate::initialize_editor_registry();
     // A translucent draw lands after the opaque draws of its order.
     let front = Vec2::new(0.0, 0.05);
     let (picked, on_top) = pick_overlapping(

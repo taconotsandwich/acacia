@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 #[test]
 fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(160, 90);
     let node_id = Uuid::new_v4();
     let entity = renderer.app.world.spawn();

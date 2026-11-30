@@ -6,6 +6,7 @@ use glam::Vec2;
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let placement = r.app.world.spawn();
     r.app.world.add_component(

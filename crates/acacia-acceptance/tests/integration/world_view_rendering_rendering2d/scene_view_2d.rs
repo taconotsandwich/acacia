@@ -8,6 +8,7 @@ use acacia_rendering_editor::viewport::test_support::scene_view_2d::write_manife
 
 #[test]
 fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
+    crate::initialize_editor_registry();
     let Some((square, background)) = square_and_background(&["acacia-rendering2d"]) else {
         return;
     };
@@ -24,6 +25,7 @@ fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
 
 #[test]
 fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
+    crate::initialize_editor_registry();
     use acacia_render::config::{FeatureConfig, PipelineConfig};
     let project = tempfile::tempdir().unwrap().keep();
     write_manifest(&project, &["acacia-rendering2d"]);
@@ -67,6 +69,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
 
 #[test]
 fn a_no_post_scene_view_draws_world_debug_overlays() {
+    crate::initialize_editor_registry();
     let Some((_, mut renderer, _)) = no_post_scene() else {
         return;
     };

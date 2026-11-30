@@ -9,6 +9,7 @@ use acacia_rendering_editor::viewport::test_support::capture::camera_effects::re
 
 #[test]
 fn scene_view_copies_only_the_game_camera_lens_and_effects() {
+    crate::initialize_editor_registry();
     let Some(mut renderer) = renderer() else {
         return;
     };
@@ -57,6 +58,7 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
 
 #[test]
 fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
+    crate::initialize_editor_registry();
     let Some(mut renderer) = renderer() else {
         return;
     };
@@ -151,6 +153,7 @@ fn followed_effects_reset_when_the_game_camera_changes_or_disappears() {
 
 #[test]
 fn an_unchanged_invalid_followed_lens_still_converges() {
+    crate::initialize_editor_registry();
     let Some(mut renderer) = renderer() else {
         return;
     };

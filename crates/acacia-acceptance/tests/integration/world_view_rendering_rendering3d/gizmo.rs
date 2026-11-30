@@ -21,6 +21,7 @@ use super::overlays;
 
 #[test]
 fn gizmo_hidden_until_selection_then_follows_the_node() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.update_gizmo();
     for &e in &overlays(&r).gizmo_axes {
@@ -52,6 +53,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
 /// ancestor.
 #[test]
 fn general_node_draws_no_gizmo_and_frames_false() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     // A general-node entity is mapped for picking but has no transform.
     let entity = r.app.world.spawn();
@@ -82,6 +84,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
 
 #[test]
 fn select_tool_hides_the_gizmo_and_refuses_grabs() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
     r.set_selection(Some("n".to_string()));
@@ -109,6 +112,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
 
 #[test]
 fn gizmo_move_drag_is_identity_at_start_and_axis_constrained() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::ZERO);
     r.set_selection(Some("n".to_string()));
@@ -126,6 +130,7 @@ fn gizmo_move_drag_is_identity_at_start_and_axis_constrained() {
 
 #[test]
 fn gizmo_scale_and_rotate_are_identity_at_start() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::ZERO);
     r.set_selection(Some("n".to_string()));
@@ -144,12 +149,14 @@ fn gizmo_scale_and_rotate_are_identity_at_start() {
 
 #[test]
 fn gizmo_axis_is_none_without_a_selection() {
+    crate::initialize_editor_registry();
     let r = ViewportRenderer::new(256, 256);
     assert_eq!(r.gizmo_axis_at(128.0, 128.0), GizmoAxis::None);
 }
 
 #[test]
 fn ground_grid_is_built_and_always_visible() {
+    crate::initialize_editor_registry();
     let grid = build_grid_mesh(
         EDITOR_GRID_HALF_EXTENT,
         EDITOR_GRID_LINE_COUNT,
@@ -194,6 +201,7 @@ fn ground_grid_is_built_and_always_visible() {
 
 #[test]
 fn grid_is_not_pickable() {
+    crate::initialize_editor_registry();
     // With only the grid present (no selectable nodes), a center click hits
     // nothing — the grid overlay is excluded from picking.
     let r = ViewportRenderer::new(256, 256);

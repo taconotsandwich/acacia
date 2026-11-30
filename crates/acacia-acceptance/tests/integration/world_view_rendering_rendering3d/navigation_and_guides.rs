@@ -30,6 +30,7 @@ fn editor_camera_default_frames_origin_from_unit_diagonal() {
 
 #[test]
 fn pick_node_at_selects_the_cube_the_camera_frames() {
+    crate::initialize_editor_registry();
     // The default editor camera frames the origin, so a cube there is under
     // the center pixel. This exercises camera_ray + bounds test + id mapping.
     let mut renderer = ViewportRenderer::new(256, 256);
@@ -57,6 +58,7 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
 
 #[test]
 fn frame_selected_targets_the_selected_node_transform() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(256, 256);
     node_at(&mut renderer, "selected-node", Vec3::new(3.0, 4.0, -2.0));
     renderer.set_selection(Some("selected-node".to_string()));
@@ -70,6 +72,7 @@ fn frame_selected_targets_the_selected_node_transform() {
 /// angle and scale carry its x and y.
 #[test]
 fn frame_node_bounds_frames_a_box_in_the_node_space() {
+    crate::initialize_editor_registry();
     use std::f32::consts::FRAC_PI_2;
     let mut renderer = ViewportRenderer::new(256, 256);
     let solid = renderer.app.world.spawn();
@@ -119,6 +122,7 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
 /// drawing primitive in isolation.
 #[test]
 fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
@@ -140,6 +144,7 @@ fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
 /// call in the same chain.
 #[test]
 fn directional_light_guide_draws_a_marker_and_direction_indicator() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
@@ -162,6 +167,7 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
 /// larger light paints a longer outline.
 #[test]
 fn rect_light_guide_outlines_the_light_at_its_size() {
+    crate::initialize_editor_registry();
     let rect = |size: f32| {
         light_guide_pixels(|r, entity| {
             r.app.world.add_component(
@@ -183,6 +189,7 @@ fn rect_light_guide_outlines_the_light_at_its_size() {
 
 #[test]
 fn disc_light_guide_outlines_the_light_at_its_radius() {
+    crate::initialize_editor_registry();
     let disc = |radius: f32| {
         light_guide_pixels(|r, entity| {
             r.app.world.add_component(

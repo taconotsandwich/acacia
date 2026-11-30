@@ -16,6 +16,7 @@ use glam::Vec2;
 
 #[test]
 fn clicking_inside_a_terrain2d_fill_selects_its_node() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new_without_gpu(256, 256);
     let mut terrain = Terrain2D::default();
     terrain.profile = loaded(ShapeProfile {
@@ -48,6 +49,7 @@ fn clicking_inside_a_terrain2d_fill_selects_its_node() {
 
 #[test]
 fn clicking_an_open_terrain2d_edge_selects_it() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new_without_gpu(256, 256);
     // A 100 x 50 texel edge sprite at 100 texels per unit draws a band
     // 0.5 units tall, centred on the line.

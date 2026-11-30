@@ -8,6 +8,7 @@ use glam::Vec3;
 
 #[test]
 fn selecting_a_guided_node_paints_the_overlay_again() {
+    crate::initialize_editor_registry();
     let (mut r, _) = lit_renderer();
     let first = painted(&mut r);
 
@@ -19,6 +20,7 @@ fn selecting_a_guided_node_paints_the_overlay_again() {
 
 #[test]
 fn moving_a_guided_light_paints_the_overlay_again() {
+    crate::initialize_editor_registry();
     let (mut r, light) = lit_renderer();
     let first = painted(&mut r);
 
@@ -32,6 +34,7 @@ fn moving_a_guided_light_paints_the_overlay_again() {
 
 #[test]
 fn an_overlay_drawing_the_same_marks_is_not_painted_again() {
+    crate::initialize_editor_registry();
     let (mut r, _) = lit_renderer();
 
     let first = painted(&mut r);
@@ -46,6 +49,7 @@ fn an_overlay_drawing_the_same_marks_is_not_painted_again() {
 
 #[test]
 fn moving_the_editor_camera_paints_the_overlay_again() {
+    crate::initialize_editor_registry();
     let (mut r, _) = lit_renderer();
     let first = painted(&mut r);
 
@@ -57,6 +61,7 @@ fn moving_the_editor_camera_paints_the_overlay_again() {
 
 #[test]
 fn resizing_paints_the_overlay_again_at_the_new_size() {
+    crate::initialize_editor_registry();
     let (mut r, _) = lit_renderer();
     let first = painted(&mut r);
 
@@ -69,6 +74,7 @@ fn resizing_paints_the_overlay_again_at_the_new_size() {
 
 #[test]
 fn an_overlay_that_draws_nothing_is_not_painted() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
 
     assert!(
@@ -79,6 +85,7 @@ fn an_overlay_that_draws_nothing_is_not_painted() {
 
 #[test]
 fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
+    crate::initialize_editor_registry();
     let (mut r, light) = lit_renderer();
     let first = painted(&mut r);
 
@@ -95,6 +102,7 @@ fn an_overlay_drawn_again_after_drawing_nothing_has_a_new_revision() {
 
 #[test]
 fn gizmo_drawer_lines_paint_the_overlay() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let green = [0, 255, 0, 255];
     r.set_extension_gizmos(
@@ -126,6 +134,7 @@ fn gizmo_drawer_lines_paint_the_overlay() {
 /// A gizmo point is a square of fixed screen size, wherever the camera is.
 #[test]
 fn gizmo_drawer_points_paint_a_fixed_size_square() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let blue = [0, 0, 255, 255];
     let point = |position| GizmoPoint {
@@ -154,6 +163,7 @@ fn gizmo_drawer_points_paint_a_fixed_size_square() {
 
 #[test]
 fn the_active_tools_lines_paint_the_overlay() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let red = [255, 0, 0, 255];
 

@@ -19,6 +19,7 @@ use acacia_rendering_editor::viewport::test_support::scene_view_2d::write_manife
 /// authored Camera2D sees.
 #[test]
 fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let sprite_id = publish_green_sprite(project.path());
     let mut renderer = ViewportRenderer::new(64, 64);
@@ -55,6 +56,7 @@ fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
 /// 2D layer over it.
 #[test]
 fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let sprite_id = publish_green_sprite(project.path());
     let mut renderer = ViewportRenderer::new(64, 64);
@@ -98,6 +100,7 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
 /// the 2D layer over what the tone map wrote, as the scene view does.
 #[test]
 fn other_projects_draw_their_2d_layer_over_the_tone_map() {
+    crate::initialize_editor_registry();
     for packages in [
         &["acacia-rendering2d"][..],
         &["acacia-rendering2d", "acacia-rendering3d"][..],
@@ -111,6 +114,7 @@ fn other_projects_draw_their_2d_layer_over_the_tone_map() {
 
 #[test]
 fn a_no_post_scene_view_switches_compositions_with_its_view_and_project() {
+    crate::initialize_editor_registry();
     let Some((project, mut renderer, world)) = no_post_scene() else {
         return;
     };

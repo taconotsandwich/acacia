@@ -30,6 +30,7 @@ use super::overlays;
 
 #[test]
 fn set_world_loads_real_meshes_from_the_project_import_store() {
+    crate::initialize_editor_registry();
     // End-to-end: a world node referencing a mesh asset whose ACM bytes sit in
     // the project import store must hydrate the real geometry.
     let dir = tempfile::tempdir().unwrap();
@@ -98,6 +99,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
 
 #[test]
 fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let first = cube_mesh();
@@ -174,6 +176,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
 
 #[test]
 fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let lod_id = AssetId::subasset(mesh_id, "lod/0");
@@ -265,6 +268,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
 
 #[test]
 fn set_world_hydrates_materials_from_the_project_import_store() {
+    crate::initialize_editor_registry();
     // A compiled material in the project import store must reach the
     // `MaterialStore` without any built runtime catalog.
     let dir = tempfile::tempdir().unwrap();
@@ -295,6 +299,7 @@ fn set_world_hydrates_materials_from_the_project_import_store() {
 
 #[test]
 fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     record_import_output(
@@ -355,6 +360,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
 
 #[test]
 fn corrupt_changed_texture_drops_the_previously_loaded_image() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     let texture_id = AssetId::new();
@@ -407,6 +413,7 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
 
 #[test]
 fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     record_import_output(
@@ -463,6 +470,7 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
 
 #[test]
 fn exact_import_output_wins_over_the_acaciadata_source() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let material_id = AssetId::new();
     let material_rel = "assets/materials/default.acaciadata";

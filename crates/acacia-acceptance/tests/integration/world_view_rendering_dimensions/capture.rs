@@ -12,6 +12,7 @@ use glam::Vec2;
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn prepared_sprites_sum_every_output_of_the_frame() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

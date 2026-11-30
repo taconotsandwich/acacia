@@ -19,6 +19,7 @@ use std::time::Instant;
 
 #[test]
 fn the_2d_view_frames_the_world_at_its_measured_size() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let sprite_id = publish_green_sprite(project.path());
     let mut session = camera_and_sprite_session(sprite_id);
@@ -67,6 +68,7 @@ fn the_2d_view_frames_the_world_at_its_measured_size() {
 
 #[test]
 fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let sprite_id = publish_green_sprite(project.path());
     let prefab = "assets/prefabs/marker.acacia";

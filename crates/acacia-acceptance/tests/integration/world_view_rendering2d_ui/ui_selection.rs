@@ -12,6 +12,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn preview_click_selects_authored_element_in_screen_camera_mode() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(320, 240);
     let camera = renderer.app.world.spawn();
     renderer
@@ -51,6 +52,7 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(320, 240);
     let camera = renderer.app.world.spawn();
     renderer

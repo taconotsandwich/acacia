@@ -19,6 +19,7 @@ use super::overlays;
 /// helpers and so never exercised this gap).
 #[test]
 fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
+    crate::initialize_editor_registry();
     let id = Uuid::new_v4();
     let before = test_world(vec![node_3d(id, [0.0, 0.0, 0.0])]);
     let after_edit = test_world(vec![node_3d(id, [2.5, 0.0, 0.0])]);

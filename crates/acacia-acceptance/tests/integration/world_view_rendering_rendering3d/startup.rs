@@ -113,6 +113,7 @@ fn feature_on(renderer: &dyn WorldView, id: &str) -> bool {
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn the_scene_view_draws_with_the_authored_renderer() {
+    crate::initialize_editor_registry();
     use acacia_editor::viewport::ViewportSurfaceKind;
     use acacia_rendering_editor::viewport::ViewportRenderer;
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
@@ -197,6 +198,7 @@ fn the_scene_view_draws_with_the_authored_renderer() {
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn four_renderer_startup_reaches_first_frame() {
+    crate::initialize_editor_registry();
     if acacia_rendering_editor::viewport_world::shared_test_gpu().is_none() {
         return;
     }

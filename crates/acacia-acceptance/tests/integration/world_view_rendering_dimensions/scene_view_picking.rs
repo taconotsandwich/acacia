@@ -21,6 +21,7 @@ use glam::Vec3;
 /// centre ray crosses the z = 0 plane at the origin.
 #[test]
 fn the_3d_view_picks_a_sprite_where_the_ray_crosses_its_plane() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
@@ -31,6 +32,7 @@ fn the_3d_view_picks_a_sprite_where_the_ray_crosses_its_plane() {
 
 #[test]
 fn the_3d_view_picks_the_nearer_of_a_sprite_and_a_mesh() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
@@ -53,6 +55,7 @@ fn the_3d_view_picks_the_nearer_of_a_sprite_and_a_mesh() {
 /// At zoom 1 and 100 pixels per unit the 256-pixel view spans 2.56 units.
 #[test]
 fn the_2d_view_picks_a_mesh_through_its_orthographic_camera() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r, "cube", Vec3::ZERO, 1.0);
@@ -75,6 +78,7 @@ fn the_2d_view_picks_a_mesh_through_its_orthographic_camera() {
 
 #[test]
 fn the_2d_view_outlines_a_selected_mesh_where_it_draws_it() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_cube_node(&mut r, "cube", Vec3::new(-0.6, 0.6, 0.0), 0.4);
@@ -90,6 +94,7 @@ fn the_2d_view_outlines_a_selected_mesh_where_it_draws_it() {
 
 #[test]
 fn the_2d_view_outlines_a_selected_sprite() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_sprite_node(&mut r, "sprite", Vec2::new(0.5, -0.25), sprite_064());
@@ -106,6 +111,7 @@ fn the_2d_view_outlines_a_selected_sprite() {
 /// camera in perspective.
 #[test]
 fn the_3d_view_outlines_a_selected_sprite() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
@@ -127,6 +133,7 @@ fn the_3d_view_outlines_a_selected_sprite() {
 
 #[test]
 fn framing_in_the_2d_view_zooms_to_fit_the_node() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D2);
     spawn_sprite_node(&mut r, "sprite", Vec2::new(3.0, 4.0), sprite_064());
@@ -154,6 +161,7 @@ fn framing_in_the_2d_view_zooms_to_fit_the_node() {
 /// A sprite pivoted at its bottom-left corner is framed at its centre.
 #[test]
 fn framing_in_the_3d_view_fits_a_sprite() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     let cornered = sprite_064().with_pivot(acacia_render2d::PivotMode::Override(Vec2::ZERO));

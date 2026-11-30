@@ -6,6 +6,7 @@ use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
 
 #[test]
 fn viewport_app_installs_navigation_overlay_resources() {
+    crate::initialize_editor_registry();
     let app = build_editor_viewport_app();
 
     assert!(app.world.get_resource::<NavigationWorld3D>().is_some());

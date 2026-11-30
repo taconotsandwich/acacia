@@ -6,6 +6,7 @@ use acacia_rendering_editor::viewport::test_support::terrain2d::terrain_world;
 
 #[test]
 fn viewport_world_draws_a_terrain2d() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let profile = publish_green_profile(project.path());
     let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu()

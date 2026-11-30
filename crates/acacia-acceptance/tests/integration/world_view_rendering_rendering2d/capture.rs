@@ -8,6 +8,7 @@ use uuid::Uuid;
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn startup_stats_decide_as_the_full_walk_does() {
+    crate::initialize_editor_registry();
     use acacia_editor_host::render_coordinator::viewport_needs_startup_render;
 
     let mut renderer = ViewportRenderer::new(32, 32);
@@ -37,6 +38,7 @@ fn startup_stats_decide_as_the_full_walk_does() {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(32, 32);
     assert!(renderer.gpu_ready(), "capture requires a GPU adapter");
     let mut node = node_2d(Uuid::new_v4(), [0.0, 0.0]);

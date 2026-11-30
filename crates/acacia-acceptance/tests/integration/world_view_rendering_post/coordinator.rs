@@ -17,6 +17,7 @@ use std::time::Instant;
 
 #[test]
 fn the_visible_scene_view_renders_to_convergence_then_idles() {
+    crate::initialize_editor_registry();
     let (render, _, setup, (probe, history)) = render_showing_game_view(|view, _, _| {
         let probe = view.probe();
         let history = view.observe(|view| {

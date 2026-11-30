@@ -6,6 +6,7 @@ use glam::Vec2;
 
 #[test]
 fn resize_display_syncs_runtime_window_and_sprite_sizes() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(320, 180);
 
     r.resize_display(1280, 720, 2.0);
@@ -50,6 +51,7 @@ fn resize_display_syncs_runtime_window_and_sprite_sizes() {
 
 #[test]
 fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -80,6 +82,7 @@ fn runtime_camera_status_reports_active_camera2d_transform_and_output() {
 
 #[test]
 fn editor_camera2d_preserves_world_height_across_resize() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -139,6 +142,7 @@ fn editor_camera2d_preserves_world_height_across_resize() {
 
 #[test]
 fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -177,6 +181,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
 /// editor's 3D camera from `Camera3D` counts.
 #[test]
 fn runtime_camera_status_excludes_editor_camera_2d_from_camera2d_count() {
+    crate::initialize_editor_registry();
     let r = ViewportRenderer::new(1280, 720);
 
     let status = r.runtime_camera_status();
@@ -190,6 +195,7 @@ fn runtime_camera_status_excludes_editor_camera_2d_from_camera2d_count() {
 
 #[test]
 fn editor_2d_view_follows_the_editor_camera_enable() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let editor = r.editor_camera_2d().expect("editor camera should exist");
     r.app

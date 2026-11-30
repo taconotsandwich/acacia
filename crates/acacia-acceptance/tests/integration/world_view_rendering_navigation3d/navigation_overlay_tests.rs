@@ -9,6 +9,7 @@ use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::s
 
 #[test]
 fn navigation_overlay_rasterizes_loaded_debug_mesh() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

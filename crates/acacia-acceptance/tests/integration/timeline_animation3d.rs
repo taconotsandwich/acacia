@@ -11,6 +11,7 @@ mod preview_rules;
 
 #[test]
 fn selected_timeline_view_ignores_animation_clip3d() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

@@ -11,6 +11,7 @@ use glam::Vec3;
 
 #[test]
 fn a_tool_mesh_draws_in_the_world_view() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -61,6 +62,7 @@ fn capture_tool_triangles(
 
 #[test]
 fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let (mut renderer, mesh) =
         renderer_with_cube(ViewportRenderer::new_without_gpu(64, 64), project.path());
@@ -108,6 +110,7 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
 
 #[test]
 fn screen_square_keeps_its_pixel_size_at_any_distance() {
+    crate::initialize_editor_registry();
     let (width, height) = (128, 96);
     let mut renderer = ViewportRenderer::new_without_gpu(width, height);
     renderer.resize_display(width, height, 2.0);

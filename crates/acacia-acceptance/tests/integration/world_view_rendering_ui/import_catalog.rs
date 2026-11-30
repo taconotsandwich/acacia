@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
 
 #[test]
 fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_world() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let mut renderer = ViewportRenderer::new(64, 64);
     assert!(renderer.gpu_ready());

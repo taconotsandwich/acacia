@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport_world::app::{
 
 #[test]
 fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
+    crate::initialize_editor_registry();
     use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
 
     let mut app = build_editor_viewport_app();
@@ -52,6 +53,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
 
 #[test]
 fn an_unavailable_gpu_preserves_the_headless_authoring_world() {
+    crate::initialize_editor_registry();
     let mut app = build_editor_viewport_app_with_gpu(None);
     assert!(app.world.get_resource::<GpuDevice>().is_none());
     assert!(app.world.get_resource::<NodeComponentRegistry>().is_some());

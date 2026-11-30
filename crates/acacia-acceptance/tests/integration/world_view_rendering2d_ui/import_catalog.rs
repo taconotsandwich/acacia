@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 #[test]
 fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_player_build() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let (texture_id, atlas_id, sprite_id, document_id) = (
         AssetId::new(),

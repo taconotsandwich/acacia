@@ -6,6 +6,7 @@ use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
 
 #[test]
 fn editor_viewport_app_registers_ui_preview_path() {
+    crate::initialize_editor_registry();
     let app = build_editor_viewport_app();
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
@@ -37,6 +38,7 @@ fn editor_viewport_app_registers_ui_preview_path() {
 
 #[test]
 fn styled_ui_canvas_produces_overlay_draw_entries() {
+    crate::initialize_editor_registry();
     let document_id = AssetId::new();
     let mut app = build_editor_viewport_app();
 

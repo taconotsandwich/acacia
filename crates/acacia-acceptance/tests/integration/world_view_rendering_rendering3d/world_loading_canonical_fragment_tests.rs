@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 #[test]
 fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(64, 64);
     if !renderer.gpu_ready() {
         return;

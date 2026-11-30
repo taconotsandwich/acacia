@@ -9,6 +9,7 @@ use glam::Vec3;
 
 #[test]
 fn pick_2d_path_does_not_engage_for_3d_world() {
+    crate::initialize_editor_registry();
     // A pure-3D world must keep the ray-cast path: no 2D components means
     // has_2d_editor_surface is false and the cube still picks.
     let mut r = ViewportRenderer::new(256, 256);

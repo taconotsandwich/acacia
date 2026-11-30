@@ -166,6 +166,7 @@ fn bind_hud(session: &mut EditorSession) {
 
 #[test]
 fn a_file_written_while_play_runs_reaches_the_running_game() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("play-imports");
     std::fs::create_dir_all(root.join("assets/ui")).unwrap();

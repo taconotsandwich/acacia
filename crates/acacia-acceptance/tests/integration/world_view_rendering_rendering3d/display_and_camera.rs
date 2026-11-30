@@ -8,6 +8,7 @@ use uuid::Uuid;
 /// and the screen camera preview read that state.
 #[test]
 fn editor_world_keeps_the_authored_camera3d_enable_state() {
+    crate::initialize_editor_registry();
     let enabled = Uuid::new_v4();
     let disabled = Uuid::new_v4();
     let mut r = ViewportRenderer::new(1280, 720);

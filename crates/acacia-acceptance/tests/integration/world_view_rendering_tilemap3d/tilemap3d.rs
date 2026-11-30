@@ -29,6 +29,7 @@ use uuid::Uuid;
 
 #[test]
 fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let material_id = AssetId::new();
@@ -121,6 +122,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
 
 #[test]
 fn clicking_a_painted_cell_selects_the_tilemap3d_node() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     let tilemap = spawn_tilemap3d_node(&mut r, &[IVec3::ZERO, IVec3::new(2, 0, 0)]);
@@ -143,6 +145,7 @@ fn clicking_a_painted_cell_selects_the_tilemap3d_node() {
 
 #[test]
 fn the_nearest_of_a_mesh_and_a_tile_wins() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     spawn_tilemap3d_node(&mut r, &[IVec3::ZERO]);

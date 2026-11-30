@@ -4,6 +4,7 @@ use acacia_rendering_editor::viewport_world::app::build_editor_viewport_app;
 
 #[test]
 fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
+    crate::initialize_editor_registry();
     let document_id = AssetId::new();
     let mut app = build_editor_viewport_app();
 
