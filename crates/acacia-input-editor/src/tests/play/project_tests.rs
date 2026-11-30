@@ -24,6 +24,7 @@ impl ScriptTest for WaitingCase {
 }
 
 fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
+    crate::initialize_editor_registry();
     let directory = tempfile::tempdir().unwrap();
     write_test_manifest(directory.path(), packages, "");
     let descriptor = native::discover()

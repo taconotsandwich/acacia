@@ -18,7 +18,7 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     play_keys::register(_registry);
 }
 
-#[cfg(all(test, feature = "host"))]
+#[cfg(all(test, any(feature = "host", feature = "project-tests")))]
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {

@@ -83,7 +83,7 @@ pub fn settle(world: &mut World) {
     acacia_ui_mount::systems::layout::ui_layout_system(world);
 }
 
-pub fn document(replaced: bool) -> acacia_ui_core::CompiledUiDocument {
+pub fn document(replaced: bool) -> acacia_ui_compiler::CompiledUiDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let markup = if replaced {
         MARKUP.replace("opacity: 1", "opacity: 0.75")

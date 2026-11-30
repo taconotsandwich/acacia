@@ -37,19 +37,24 @@ impl TweenRuntime {
             }
             let baseline;
             {
-                let node = &self.playbacks.get(id).expect("claimant retained").nodes[index];
-                let NodeContent::Leaf { target, .. } = &node.content else {
-                    continue;
-                };
-                if node.activated || !node.first_start.is_finite() || node.first_start > through {
+                let node = &mut self.playbacks.get_mut(id).expect("claimant retained").nodes[index];
+                if !matches!(node.content, NodeContent::Leaf { .. })
+                    || node.activated
+                    || !node.first_start.is_finite()
+                    || node.first_start > through
+                {
                     continue;
                 }
-                baseline = match node.restoration().capture_restoration(world) {
+                baseline = match node.restoration_mut().capture_restoration(world) {
                     Ok(value) => value,
                     Err(outcome) => {
                         self.retire_claim(world, id, outcome, step);
                         return false;
                     }
+                };
+                let node = &self.playbacks.get(id).expect("claimant retained").nodes[index];
+                let NodeContent::Leaf { target, .. } = &node.content else {
+                    unreachable!("checked above");
                 };
                 if policy != TweenConflictPolicy::Coexist && self.playbacks.len() > 1 {
                     for (other_id, other_node) in self.ownership.candidates(target) {

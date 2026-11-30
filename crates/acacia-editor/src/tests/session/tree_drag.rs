@@ -46,13 +46,13 @@ fn changed_rows_project_or_filter_discard_captured_drop() {
         match change {
             0 => session.presentation_mut().hierarchy.toggle("root"),
             1 => session
-                .workspace
-                .state
+                .edit_context()
+                .state()
                 .set_project("Other", "/tmp/tree-second", "Loaded"),
             2 => session.presentation_mut().hierarchy.filter = "Root".into(),
             _ => session
-                .workspace
-                .state
+                .edit_context()
+                .state()
                 .set_world_document_path("assets/worlds/other.acacia")
                 .unwrap(),
         }

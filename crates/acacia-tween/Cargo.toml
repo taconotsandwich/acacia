@@ -52,6 +52,9 @@ proptest = { workspace = true }
 criterion = { workspace = true }
 crossbeam-channel = { workspace = true }
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libc = { workspace = true }
+
 [[bench]]
 name = "runtime_costs"
 harness = false

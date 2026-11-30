@@ -34,8 +34,8 @@ fn cancelled_retargeted_and_replaced_document_renames_do_not_mutate() {
             0 => session.cancel_rename(RenameKind::Node, "a"),
             1 => session.begin_node_rename("b"),
             _ => session
-                .workspace
-                .state
+                .edit_context()
+                .state()
                 .set_world_document_path("assets/worlds/other.acacia")
                 .unwrap(),
         }

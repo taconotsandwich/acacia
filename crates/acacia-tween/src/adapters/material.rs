@@ -115,8 +115,8 @@ impl MaterialTarget {
         }
     }
 
-    pub(super) fn capture_restoration(&self, world: &World) {
-        if let Access::Authored(t) = &self.access {
+    pub(super) fn capture_restoration(&mut self, world: &World) {
+        if let Access::Authored(t) = &mut self.access {
             t.capture_restoration(world, self.id);
         }
     }

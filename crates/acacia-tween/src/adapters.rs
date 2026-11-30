@@ -243,7 +243,7 @@ impl ResolvedAdapter {
             _ => Ok(()),
         }
     }
-    pub(crate) fn capture_restoration(&self, _world: &World) {
+    pub(crate) fn capture_restoration(&mut self, _world: &World) {
         match self {
             #[cfg(feature = "ui")]
             Self::Ui(target) => target.capture_restoration(_world),

@@ -188,6 +188,7 @@ fn scheduled_frame(world: &mut World) {
     TweenPlugin::drain_callbacks(world);
 }
 
+#[cfg(not(target_os = "macos"))]
 fn resident_bytes() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .unwrap()
@@ -198,6 +199,26 @@ fn resident_bytes() -> u64 {
         .parse::<u64>()
         .unwrap()
         * 1024
+}
+
+#[cfg(target_os = "macos")]
+fn resident_bytes() -> u64 {
+    let mut task = std::mem::MaybeUninit::<libc::proc_taskinfo>::zeroed();
+    let size = i32::try_from(std::mem::size_of::<libc::proc_taskinfo>()).unwrap();
+    // SAFETY: `task` points to `size` writable bytes of the exact record
+    // requested by `PROC_PIDTASKINFO`, and `getpid` names this process.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            libc::getpid(),
+            libc::PROC_PIDTASKINFO,
+            0,
+            task.as_mut_ptr().cast(),
+            size,
+        )
+    };
+    assert_eq!(written, size, "proc_pidinfo wrote {written} of {size} task-info bytes");
+    // SAFETY: the call above wrote the complete record.
+    unsafe { task.assume_init() }.pti_resident_size
 }
 
 struct Record {

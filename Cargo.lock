@@ -5536,6 +5536,7 @@ dependencies = [
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "insta",
+ "libc",
  "proptest",
  "serde",
  "serde_json",

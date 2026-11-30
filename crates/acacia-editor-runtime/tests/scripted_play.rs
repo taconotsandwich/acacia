@@ -68,9 +68,17 @@ fn skip_or_fail(message: String) {
     }
 }
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
+    });
+}
+
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn coreclr_script_executes_and_mutates_transform() {
+    initialize_editor_registry();
     // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
     // then the workspace's Debug output.
     if engine_dir().is_none() {

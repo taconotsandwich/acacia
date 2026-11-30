@@ -101,12 +101,15 @@ fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
 fn viewport_asset_drop_creates_selects_and_undoes_one_positioned_node() {
     let (_temp, mut session, _) = preset_session_with_temp_dir();
     assert!(session.create_node().is_success());
-    session.workspace.state.set_assets(vec![crate::state::AssetEntry::new(
-        "mesh",
-        "Hero",
-        "acacia.mesh.mesh",
-        "assets/hero.mesh",
-    )]);
+    session
+        .edit_context()
+        .state()
+        .set_assets(vec![crate::state::AssetEntry::new(
+            "mesh",
+            "Hero",
+            "acacia.mesh.mesh",
+            "assets/hero.mesh",
+        )]);
     let before = session.snapshot();
     let result = session.drop_asset_into_world(
         "mesh",
@@ -136,12 +139,15 @@ fn mesh_asset_drop_uses_the_hovered_parent_and_rejects_a_missing_parent() {
     let parent = session.snapshot().nodes[0].id.clone();
     assert!(session.create_node().is_success());
     assert_ne!(session.snapshot().selected_node_id, parent);
-    session.workspace.state.set_assets(vec![crate::state::AssetEntry::new(
-        "mesh",
-        "Hero",
-        "acacia.mesh.mesh",
-        "assets/hero.mesh",
-    )]);
+    session
+        .edit_context()
+        .state()
+        .set_assets(vec![crate::state::AssetEntry::new(
+            "mesh",
+            "Hero",
+            "acacia.mesh.mesh",
+            "assets/hero.mesh",
+        )]);
     let before = session.snapshot();
     let result = session.drop_asset_into_world(
         "mesh",

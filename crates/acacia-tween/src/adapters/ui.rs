@@ -5,7 +5,6 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{UiElementId, UiPropertyId};
 use acacia_ui_mount::{MountedUiInstance, UICanvas, UiDocumentStore, UiStyleReservation, UiStyleSnapshot};
-use std::sync::Mutex;
 
 fn binding<T: TweenType>(
     canvas: Entity,
@@ -57,7 +56,7 @@ pub(crate) struct UiTarget {
     property: UiPropertyId,
     shape: values::Shape,
     reservation: Option<UiStyleReservation>,
-    restoration: Option<Box<Mutex<UiStyleSnapshot>>>,
+    restoration: Option<Box<UiStyleSnapshot>>,
 }
 impl UiTarget {
     pub(super) fn resolve(
@@ -126,7 +125,7 @@ impl UiTarget {
             .ok_or(TweenOutcome::BindingInvalidated)?;
         let state = store.get_mut(self.entity).ok_or(TweenOutcome::TargetDestroyed)?;
         if let Some(saved) = &self.restoration {
-            state.restore_style(self.element, &saved.lock().unwrap_or_else(|p| p.into_inner()))
+            state.restore_style(self.element, saved)
         } else {
             let parsed = self
                 .shape
@@ -158,11 +157,13 @@ impl UiTarget {
             .ok()
     }
     pub(super) fn restore_physical_field(&mut self, world: &World) {
-        self.restoration = self.snapshot(world).map(|snapshot| Box::new(Mutex::new(snapshot)));
+        self.restoration = self.snapshot(world).map(Box::new);
     }
-    pub(super) fn capture_restoration(&self, world: &World) {
-        if let (Some(saved), Some(snapshot)) = (&self.restoration, self.snapshot(world)) {
-            *saved.lock().unwrap_or_else(|p| p.into_inner()) = snapshot;
+    pub(super) fn capture_restoration(&mut self, world: &World) {
+        if let Some(snapshot) = self.snapshot(world)
+            && let Some(saved) = &mut self.restoration
+        {
+            **saved = snapshot;
         }
     }
     pub(super) fn resource_range(&self) -> (u8, u128, u64, u64) {

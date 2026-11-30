@@ -21,7 +21,8 @@ pub fn validate_version(output: &str, version: &str) -> Result<(), String> {
 
 /// Succeeds only when `cargo install --list` run from `root` records
 /// kani-verifier `version`, and `$KANI_HOME/kani-<version>` (else
-/// `~/.kani/kani-<version>`) exists with no `.tar.gz` beside it. The wrapper
+/// `~/.kani/kani-<version>`) exists with no `.tar.gz` beside it and its
+/// `toolchain` still leads to a toolchain. The wrapper
 /// sets Kani up, downloading its bundle and installing a nightly, on any
 /// invocation, `--version` included, that finds its own version's bundle
 /// missing or such a `.tar.gz`, so on success the recorded wrapper runs Kani
@@ -73,6 +74,9 @@ fn bundle_dir(root: &Path, kani_home: Option<String>, home: Option<PathBuf>, ver
     Ok(root.join(base).join(format!("kani-{version}")))
 }
 
+/// The bundle's `toolchain` links to the rustup nightly Kani compiles with.
+/// The wrapper does not set Kani up again when that nightly is gone, and every
+/// run then fails to start cargo.
 fn check_bundle(bundle: &Path) -> Result<(), String> {
     if !bundle.exists() {
         return Err(format!("Kani is not set up: {} is missing", bundle.display()));
@@ -84,12 +88,20 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
         .flatten()
         .flatten()
         .find(|entry| entry.file_name().to_str().is_some_and(|name| name.ends_with(".tar.gz")));
-    match tarball {
-        Some(tarball) => Err(format!(
+    if let Some(tarball) = tarball {
+        return Err(format!(
             "Kani is not set up: {} is left over from an interrupted setup",
             tarball.path().display()
-        )),
-        None => Ok(()),
+        ));
+    }
+    let toolchain = bundle.join("toolchain");
+    if toolchain.exists() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Kani is not set up: {} does not lead to Kani's Rust toolchain",
+            toolchain.display()
+        ))
     }
 }
 

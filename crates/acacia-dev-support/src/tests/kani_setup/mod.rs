@@ -60,6 +60,7 @@ fn a_missing_or_interrupted_bundle_is_not_set_up() {
         Err(format!("Kani is not set up: {} is missing", bundle.display()))
     );
     fs::create_dir(&bundle).unwrap();
+    fs::create_dir(bundle.join("toolchain")).unwrap();
     assert_eq!(check_bundle(&bundle), Ok(()));
     let tarball = home.path().join("kani-0.68.0-aarch64-apple-darwin.tar.gz");
     fs::write(&tarball, b"").unwrap();
@@ -70,6 +71,27 @@ fn a_missing_or_interrupted_bundle_is_not_set_up() {
             tarball.display()
         ))
     );
+}
+
+#[test]
+fn a_bundle_without_its_toolchain_is_not_set_up() {
+    let home = tempfile::tempdir().unwrap();
+    let bundle = home.path().join("kani-0.68.0");
+    fs::create_dir(&bundle).unwrap();
+    let toolchain = bundle.join("toolchain");
+    let not_set_up = Err(format!(
+        "Kani is not set up: {} does not lead to Kani's Rust toolchain",
+        toolchain.display()
+    ));
+    assert_eq!(check_bundle(&bundle), not_set_up);
+    // Removing the nightly from rustup leaves the bundle's link dangling.
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(home.path().join("nightly-removed"), &toolchain).unwrap();
+        assert_eq!(check_bundle(&bundle), not_set_up);
+        fs::create_dir(home.path().join("nightly-removed")).unwrap();
+        assert_eq!(check_bundle(&bundle), Ok(()));
+    }
 }
 
 #[test]

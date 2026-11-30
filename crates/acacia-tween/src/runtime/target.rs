@@ -167,8 +167,8 @@ impl ResolvedTarget {
         }
     }
 
-    pub(super) fn capture_restoration(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
-        if let Some(adapter) = self.adapter() {
+    pub(super) fn capture_restoration(&mut self, world: &World) -> Result<TweenValue, TweenOutcome> {
+        if let TargetAccess::Adapter(adapter) = &mut self.access {
             adapter.capture_restoration(world);
         }
         self.read(world)

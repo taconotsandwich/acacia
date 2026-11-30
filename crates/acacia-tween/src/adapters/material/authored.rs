@@ -5,7 +5,6 @@ use acacia_material::{
     AuthoredMaterialPropertyKind as PropertyKind, AuthoredMaterialStore, MaterialProperty, material_property_key,
 };
 use acacia_render3d::MaterialId;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Debug)]
 pub(super) struct AuthoredTarget {
@@ -17,7 +16,7 @@ pub(super) struct AuthoredTarget {
     count: usize,
     property_count: usize,
     reservation: Option<AuthoredMaterialOverrideReservation>,
-    restore_override: Option<AtomicBool>,
+    restore_override: Option<bool>,
 }
 
 impl AuthoredTarget {
@@ -108,11 +107,11 @@ impl AuthoredTarget {
             })
     }
     pub(super) fn restore_physical_field(&mut self, world: &World, id: MaterialId) {
-        self.restore_override = Some(AtomicBool::new(self.has_override(world, id)));
+        self.restore_override = Some(self.has_override(world, id));
     }
-    pub(super) fn capture_restoration(&self, world: &World, id: MaterialId) {
-        if let Some(saved) = &self.restore_override {
-            saved.store(self.has_override(world, id), Ordering::Relaxed);
+    pub(super) fn capture_restoration(&mut self, world: &World, id: MaterialId) {
+        if self.restore_override.is_some() {
+            self.restore_override = Some(self.has_override(world, id));
         }
     }
 
@@ -159,11 +158,7 @@ impl AuthoredTarget {
         self.read(world, id)?;
         world
             .resource_scope::<AuthoredMaterialOverrideStore, _>(|world, overrides| {
-                if self
-                    .restore_override
-                    .as_ref()
-                    .is_some_and(|saved| !saved.load(Ordering::Relaxed))
-                {
+                if self.restore_override == Some(false) {
                     if overrides
                         .get(id)
                         .is_some_and(|s| s.binding_signature() == self.signature)
