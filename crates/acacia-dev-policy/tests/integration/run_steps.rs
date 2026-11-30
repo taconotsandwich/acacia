@@ -3,6 +3,7 @@ mod admission;
 mod android_ndk;
 mod catalog;
 mod environment;
+mod filters;
 mod groups;
 mod jobs;
 mod lock;
