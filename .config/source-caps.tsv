@@ -347,14 +347,12 @@ crates/acacia-dev-catalog/src/tests/step_catalog/bin_uplift/test_context.rs	-	1
 crates/acacia-dev-catalog/src/tests/step_catalog/cargo_test/mod.rs	-	2
 crates/acacia-dev-catalog/src/tests/step_catalog/guard/mod.rs	-	1
 crates/acacia-dev-check/src/cargo_hack/lockfile.rs	-	1
-crates/acacia-dev-check/src/mutants.rs	-	1
 crates/acacia-dev-check/src/tests/cargo_hack/matrix.rs	-	3
 crates/acacia-dev-check/src/tests/cargo_hack/snapshot.rs	-	1
 crates/acacia-dev-check/src/tests/mutants/mod.rs	-	1
 crates/acacia-dev-check/src/tests/nostd_host_probe/mod.rs	-	1
 crates/acacia-dev-check/src/tests/toolchain/mod.rs	-	1
 crates/acacia-dev-check/src/toolchain/environment.rs	-	1
-crates/acacia-dev-check/tests/integration/mutants.rs	-	1
 crates/acacia-dev-docs/src/tests/docs/rust/signature/mod.rs	-	3
 crates/acacia-dev-fixtures/examples/ci_backends/accounting.rs	-	1
 crates/acacia-dev-fixtures/src/tests/bundle_size/crate_contributions/mod.rs	-	1

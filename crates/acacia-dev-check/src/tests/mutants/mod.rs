@@ -1,4 +1,5 @@
 use super::*;
+use std::fs;
 
 #[test]
 fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
@@ -53,7 +54,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     let lock = fs::read(root.join("Cargo.lock")).unwrap();
 
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root).unwrap();
+    let snapshot = configure_mutants(&mut command, root, &root.join("target/mutants")).unwrap();
     let copied = command.get_current_dir().unwrap().to_path_buf();
     assert_ne!(copied.canonicalize().unwrap(), root.canonicalize().unwrap());
     assert!(!copied.join(".git").exists());
@@ -78,7 +79,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     let aborted;
     {
         let mut command = cargo_subcommand_command("mutants");
-        let _snapshot = configure_mutants(&mut command, root).unwrap();
+        let _snapshot = configure_mutants(&mut command, root, &root.join("target/mutants")).unwrap();
         aborted = command.get_current_dir().unwrap().to_path_buf();
         fs::write(aborted.join("src/lib.rs"), "pub fn answer() -> bool { false }").unwrap();
     }

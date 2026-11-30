@@ -1,4 +1,4 @@
-# Run kani and miri as verifier steps; mutants accepts diff, render and sweep scopes.
+# Run kani and miri as verifier steps; mutants accepts diff, package, render and sweep scopes.
 [group("quality")]
 prove +args:
     #!/bin/sh
@@ -19,6 +19,6 @@ prove +args:
         for tier in {{cross-tiers}}; do set -- "$@" --skip-tier "$tier"; done
         exec just check {{host-tiers}} "$@" --step "$step"
         ;;
-    mutants) exec cargo run --quiet -p acacia-dev-check --locked -- mutants "$@" ;;
+    mutants) exec cargo run --quiet -p acacia-dev-check --locked -- mutants --host-tiers "{{host-tiers}}" --cross-tiers "{{cross-tiers}}" "$@" ;;
     *) usage ;;
     esac

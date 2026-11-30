@@ -1,57 +1,69 @@
-use std::{fs, path::Path, process::Command};
-
-use serde::Deserialize;
+use std::{
+    collections::BTreeMap,
+    ffi::OsStr,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 use acacia_dev_support::{
     cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
 
+mod gate;
+mod host_files;
+
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
 // ratchet: raise it as the score rises, and never lower it. A run below the floor
 // means a mutation-score regression to fix, not a number to relax.
 const MUTATION_SCORE_FLOOR_PCT: u32 = 76;
 
-#[derive(Deserialize)]
-struct MutationOutcomes {
-    total_mutants: u64,
-    missed: u64,
-    caught: u64,
-    timeout: u64,
-    unviable: u64,
-}
-
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
-    let args = acacia_dev_support::prepare_clap_args(&args, &["--base"]);
+    let args = acacia_dev_support::prepare_clap_args(
+        &args,
+        &["--base", "--host-tiers", "--cross-tiers", "--test-package", "--shard"],
+    );
     let options: MutationOptions = acacia_dev_support::parse_clap("mutants", &args)?;
     if options.help {
-        println!("Usage: just prove mutants [diff|render|sweep] [--base <ref>]");
+        println!("Usage: just prove mutants [diff|package|render|sweep] [OPTIONS]");
         println!();
         println!("Default: mutation-test changes against main, including uncommitted edits.");
         println!("  diff    Test changes since the merge base; --base defaults to main.");
+        println!("  package Test one package; accepts --test-package <name> and --shard k/N.");
         println!("  render  Test render configuration and enforce its mutation-score floor.");
         println!("  sweep   Run the full workspace sweep; manual/overnight only.");
         println!("  -h, --help  Show this help.");
         return Ok(());
     }
+    if options.host_tiers.is_empty() || options.cross_tiers.is_empty() {
+        return Err("--host-tiers and --cross-tiers are required by just prove mutants".to_string());
+    }
     if options.base.is_some() && !matches!(options.scope, MutationScope::Diff) {
         return Err("--base is only valid for mutants diff".to_string());
     }
+    if !options.test_package.is_empty() && !matches!(options.scope, MutationScope::Package) {
+        return Err("--test-package is only valid for mutants package".to_string());
+    }
+    if options.shard.is_some() && !matches!(options.scope, MutationScope::Package) {
+        return Err("--shard is only valid for mutants package".to_string());
+    }
+    if options.package.is_some() && !matches!(options.scope, MutationScope::Package) {
+        return Err("a package name is only valid for mutants package".to_string());
+    }
     let root = workspace_root()?;
     match options.scope {
-        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main")),
-        MutationScope::Render => {
-            require_mutants()?;
-            run_mutants(&root)?;
-            enforce_mutation_score(&root)
-        }
-        MutationScope::Sweep => run_scope(&root, &[]),
+        MutationScope::Diff => run_diff(&root, options.base.as_deref().unwrap_or("main"), &options),
+        MutationScope::Package => run_package(&root, &options),
+        MutationScope::Render => run_render(&root, &options),
+        MutationScope::Sweep => run_sweep(&root, &options),
     }
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum MutationScope {
     Diff,
+    Package,
     Render,
     Sweep,
 }
@@ -63,6 +75,15 @@ struct MutationOptions {
     scope: MutationScope,
     #[arg(long)]
     base: Option<String>,
+    #[arg(long, hide = true, default_value = "")]
+    host_tiers: String,
+    #[arg(long, hide = true, default_value = "")]
+    cross_tiers: String,
+    package: Option<String>,
+    #[arg(long)]
+    test_package: Vec<String>,
+    #[arg(long)]
+    shard: Option<String>,
     #[arg(long)]
     help: bool,
 }
@@ -72,7 +93,7 @@ fn require_mutants() -> Result<(), String> {
         .map_err(|_| format!("cargo-mutants {} is not installed; {INSTALL_HINT}", PINS.cargo_mutants))
 }
 
-fn run_diff(root: &Path, base: &str) -> Result<(), String> {
+fn run_diff(root: &Path, base: &str, options: &MutationOptions) -> Result<(), String> {
     let merge_base = Command::new("git")
         .current_dir(root)
         .args(["merge-base", "--", "HEAD", base])
@@ -106,18 +127,152 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
         println!("No changes to test.");
         return Ok(());
     }
-    run_scope(root, &["--in-diff".as_ref(), diff.path().as_os_str()])
+    let changed = Command::new("git")
+        .current_dir(root)
+        .args(["diff", revision.trim(), "--name-only", "-z", "--", "*.rs"])
+        .output()
+        .map_err(|err| format!("list changed mutation sources: {err}"))?;
+    if !changed.status.success() {
+        return Err(format!("list changed mutation sources failed with {}", changed.status));
+    }
+    let changed = String::from_utf8(changed.stdout).map_err(|err| format!("read changed source paths: {err}"))?;
+    let changed: Vec<PathBuf> = changed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    if changed.is_empty() {
+        println!("No Rust source changes to test.");
+        return Ok(());
+    }
+    let packages = scoped_packages(root, Some(&changed), options)?;
+    if packages.is_empty() {
+        println!("No host-runnable Rust source changes to test.");
+        return Ok(());
+    }
+    let output = root.join("target/mutants");
+    run_scope(
+        root,
+        ScopeRun {
+            scope: &["--in-diff".as_ref(), diff.path().as_os_str()],
+            package_names: &packages,
+            output: &output,
+            test_packages: &[],
+            shard: None,
+            baseline: None,
+            environment: &BTreeMap::new(),
+        },
+    )
 }
 
-fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
+fn run_sweep(root: &Path, options: &MutationOptions) -> Result<(), String> {
+    let packages = scoped_packages(root, None, options)?;
+    if packages.is_empty() {
+        println!("No host-runnable packages to test.");
+        return Ok(());
+    }
+    let output = root.join("target/mutants");
+    run_scope(
+        root,
+        ScopeRun {
+            scope: &[],
+            package_names: &packages,
+            output: &output,
+            test_packages: &[],
+            shard: None,
+            baseline: None,
+            environment: &BTreeMap::new(),
+        },
+    )
+}
+
+fn run_package(root: &Path, options: &MutationOptions) -> Result<(), String> {
+    let package = options.package.as_deref().ok_or_else(package_usage)?;
+    let output = gate::package_output(root, package, options.shard.as_deref())?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    gate.require_package(package)?;
+    for test_package in &options.test_package {
+        gate.require_package(test_package)?;
+    }
+    let step_ids = breadth_steps(package, &options.test_package);
+    let environment = gate.selected_environment(root, &step_ids)?;
+    let baseline = gate.baseline(root, &step_ids, &output.join("baseline"))?;
+    let packages = [package.to_string()];
+    run_scope(
+        root,
+        ScopeRun {
+            scope: &[],
+            package_names: &packages,
+            output: &output,
+            test_packages: &options.test_package,
+            shard: options.shard.as_deref(),
+            baseline: Some(baseline),
+            environment: &environment,
+        },
+    )
+}
+
+fn run_render(root: &Path, options: &MutationOptions) -> Result<(), String> {
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    gate.require_package("acacia-render")?;
+    let output = root.join("target/mutants");
+    require_mutants()?;
+    run_mutants(root, &output)?;
+    gate::print_summary(&output)?;
+    enforce_mutation_score(&output)
+}
+
+fn scoped_packages(root: &Path, changed: Option<&[PathBuf]>, options: &MutationOptions) -> Result<Vec<String>, String> {
+    let metadata = host_files::metadata_at(root)?;
+    let packages = host_files::package_names(&metadata, changed);
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    Ok(gate.admit(&packages))
+}
+
+struct ScopeRun<'a> {
+    scope: &'a [&'a OsStr],
+    package_names: &'a [String],
+    output: &'a Path,
+    test_packages: &'a [String],
+    shard: Option<&'a str>,
+    baseline: Option<Duration>,
+    environment: &'a BTreeMap<String, String>,
+}
+
+fn run_scope(root: &Path, run: ScopeRun<'_>) -> Result<(), String> {
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root)?;
+    let snapshot = configure_mutants(&mut command, root, run.output)?;
+    command.envs(run.environment);
+    let metadata = host_files::metadata(&command)?;
+    let packages = host_files::named_packages(&metadata, run.package_names)?;
+    let excluded = host_files::exclude(&command, &packages)?;
+    command.args(run.scope);
+    for package in run.package_names {
+        command.arg("--package").arg(package);
+    }
+    for package in run.test_packages {
+        command.arg("--test-package").arg(package);
+    }
+    if let Some(shard) = run.shard {
+        command.arg("--shard").arg(shard);
+    }
+    if let Some(baseline) = run.baseline {
+        command.arg("--baseline").arg("skip");
+        command.arg("--timeout").arg(gate::timeout(baseline).to_string());
+    }
+    for path in excluded {
+        println!("==> Not compiled on this host, left out: {path}");
+        command.arg("--exclude").arg(path);
+    }
     let status = command
-        .args(scope)
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
-    snapshot.finish(status.success() || status.code() == Some(2))?;
+    let completed = status.success() || status.code() == Some(2);
+    snapshot.finish(completed)?;
+    if completed {
+        gate::print_summary(run.output)?;
+    }
     if status.success() {
         Ok(())
     } else {
@@ -125,9 +280,9 @@ fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
     }
 }
 
-fn run_mutants(root: &Path) -> Result<(), String> {
+fn run_mutants(root: &Path, output: &Path) -> Result<(), String> {
     let mut command = cargo_subcommand_command("mutants");
-    let snapshot = configure_mutants(&mut command, root)?;
+    let snapshot = configure_mutants(&mut command, root, output)?;
     let status = command
         .args([
             "--package",
@@ -151,13 +306,13 @@ fn run_mutants(root: &Path) -> Result<(), String> {
     }
 }
 
-// Use the same isolated, prepared source tree as feature checks. A gitignore
-// copy drops vendored dependencies; an unfiltered copy takes build outputs.
-fn configure_mutants(command: &mut Command, root: &Path) -> Result<crate::cargo_hack::SourceSnapshot, String> {
+fn configure_mutants(
+    command: &mut Command,
+    root: &Path,
+    output: &Path,
+) -> Result<crate::cargo_hack::SourceSnapshot, String> {
     let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
     snapshot.configure(command);
-    // Mutants leave binaries built from modified source behind. They must not
-    // enter the feature cache, whose next snapshot restores original mtimes.
     let target = command
         .get_current_dir()
         .expect("snapshot working directory")
@@ -167,38 +322,18 @@ fn configure_mutants(command: &mut Command, root: &Path) -> Result<crate::cargo_
         .env("CARGO_BUILD_BUILD_DIR", target.join("build"));
     command
         .args(["--in-place", "--config", "mutants.toml", "--output"])
-        .arg(root.join("target/mutants"));
+        .arg(output);
     Ok(snapshot)
 }
 
-fn enforce_mutation_score(root: &Path) -> Result<(), String> {
-    let report_dir = root.join("target/mutants/mutants.out");
-    let outcomes_path = report_dir.join("outcomes.json");
-    let outcomes_text =
-        fs::read_to_string(&outcomes_path).map_err(|err| format!("read {}: {err}", outcomes_path.display()))?;
-    let outcomes: MutationOutcomes =
-        serde_json::from_str(&outcomes_text).map_err(|err| format!("parse {}: {err}", outcomes_path.display()))?;
-
-    if outcomes.total_mutants == 0 {
-        return Err(
-            "mutation report says zero mutants were tested; an empty scope means the gate is inert".to_string(),
-        );
-    }
-
+fn enforce_mutation_score(output: &Path) -> Result<(), String> {
+    let (outcomes, missed_path) = gate::read_outcomes(output)?;
+    let score_pct = gate::score(&outcomes)?;
     let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
-    if denominator == 0 {
-        return Err(
-            "mutation report has no caught, missed, or timed-out mutants; an empty score denominator means the gate is inert"
-                .to_string(),
-        );
-    }
-
-    let score_pct = outcomes.caught as f64 * 100.0 / denominator as f64;
     let below_floor = u128::from(outcomes.caught) * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * denominator;
     if below_floor {
-        let missed_path = report_dir.join("missed.txt");
         let missed =
-            fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
+            std::fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
         return Err(format!(
             "mutation score {score_pct:.2}% is below the committed floor of \
              {MUTATION_SCORE_FLOOR_PCT}%; fix the mutation-testing regression instead of lowering \
@@ -206,13 +341,27 @@ fn enforce_mutation_score(root: &Path) -> Result<(), String> {
             missed.trim()
         ));
     }
-
     println!(
         "==> Mutation score floor OK: {} caught, {} missed, {} unviable, {} total; \
          score {score_pct:.2}% >= floor {MUTATION_SCORE_FLOOR_PCT}%",
         outcomes.caught, outcomes.missed, outcomes.unviable, outcomes.total_mutants
     );
     Ok(())
+}
+
+fn breadth_steps(package: &str, test_packages: &[String]) -> Vec<String> {
+    let mut steps = vec![format!("breadth.{package}")];
+    for test_package in test_packages {
+        let step = format!("breadth.{test_package}");
+        if !steps.contains(&step) {
+            steps.push(step);
+        }
+    }
+    steps
+}
+
+fn package_usage() -> String {
+    "Usage: just prove mutants package <name> [--test-package <name>]... [--shard k/N]".to_string()
 }
 
 #[cfg(test)]
