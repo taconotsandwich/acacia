@@ -26,7 +26,7 @@ pub(crate) fn install() {
         acacia_navigation_core_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-rendering2d"))]
         acacia_rendering2d_editor::register(&mut registry);
-        #[cfg(all(unix, feature = "acacia-rendering3d"))]
+        #[cfg(all(unix, any(feature = "acacia-rendering3d", feature = "world-view-tests")))]
         acacia_rendering3d_editor::register(&mut registry);
         #[cfg(all(unix, feature = "acacia-rendering"))]
         acacia_rendering_editor::register(&mut registry);
