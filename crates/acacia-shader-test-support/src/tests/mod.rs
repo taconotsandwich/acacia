@@ -15,8 +15,8 @@ const GROUPS: &[ShaderGroup] = &[ShaderGroup {
 
 #[test]
 fn selected_fixture_validates_and_bakes_both_backends() {
-    assert!(crate::selected_registries(GROUPS, &["unrelated"]).is_empty());
-    let registries = crate::selected_registries(GROUPS, &["fixture", "fixture"]);
+    assert!(acacia_shader_aot::player_shader_registries(GROUPS, &["unrelated"]).is_empty());
+    let registries = acacia_shader_aot::player_shader_registries(GROUPS, &["fixture", "fixture"]);
     assert_eq!(
         crate::set_names(&registries),
         std::collections::BTreeSet::from(["triangle"])
@@ -27,5 +27,9 @@ fn selected_fixture_validates_and_bakes_both_backends() {
 
 #[test]
 fn fixture_emission_round_trips_every_artifact_and_reflection() {
-    crate::assert_registries_emit!(acacia_shader_aot, &crate::registries(GROUPS));
+    let registries = GROUPS
+        .iter()
+        .map(|group| (group.name, group.sets))
+        .collect::<Vec<_>>();
+    crate::assert_registries_emit!(acacia_shader_aot, &registries);
 }

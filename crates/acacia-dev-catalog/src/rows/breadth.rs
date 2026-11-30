@@ -453,12 +453,14 @@ fn wide_targets(
                 });
             }
             InventoryKind::Binary if target.uses_libtest_harness => {
-                let name = leak(target.name.clone());
-                targets.push(Target {
-                    key: leak(format!("bin:{name}")),
-                    target: CargoTestTarget::Bin(name),
-                    lib_runner: None,
-                });
+                if !super::INTEGRATION_TARGET_BIN_LANE_PACKAGES.contains(&package_name) {
+                    let name = leak(target.name.clone());
+                    targets.push(Target {
+                        key: leak(format!("bin:{name}")),
+                        target: CargoTestTarget::Bin(name),
+                        lib_runner: None,
+                    });
+                }
             }
             InventoryKind::IntegrationTest if target.uses_libtest_harness => {
                 let name = leak(target.name.clone());

@@ -10,6 +10,14 @@ mod tests;
 
 use acacia_shader::ShaderVariantSet;
 
+pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
+
+#[derive(Default)]
+pub struct ShaderRegistry {
+    pub registries: Vec<CrateRegistry>,
+    pub groups: Vec<ShaderGroup>,
+}
+
 /// Shader variant sets a player bake includes when its packages are enabled.
 #[derive(Clone, Copy, Debug)]
 pub struct ShaderGroup {

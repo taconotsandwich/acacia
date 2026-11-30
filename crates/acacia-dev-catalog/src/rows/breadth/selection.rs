@@ -8,6 +8,10 @@ fn units(args: &[&str]) -> usize {
     args.iter().map(|arg| arg.encode_utf16().count() + 3).sum()
 }
 
+fn verifier_target_name(name: &str) -> String {
+    name.replace('_', "-")
+}
+
 pub(super) fn bounded(
     row: Row,
     inventory: &CargoInventory,
@@ -63,11 +67,15 @@ fn split(
         let excluded = exclusions.get(&target).cloned().unwrap_or_default();
         let (suffix, selector) = match suite.target {
             CargoTestTarget::Lib => ("lib".to_owned(), vec!["--lib"]),
-            CargoTestTarget::Bin(name) => (format!("bin.{name}"), vec!["--bin", name]),
+            CargoTestTarget::Bin(name) => (
+                format!("bin.{}", verifier_target_name(name)),
+                vec!["--bin", name],
+            ),
             CargoTestTarget::DocTests(_) => ("doc".to_owned(), vec!["--doc"]),
-            CargoTestTarget::IntegrationTest(name) => {
-                (format!("test.{name}"), vec!["--test", name])
-            }
+            CargoTestTarget::IntegrationTest(name) => (
+                format!("test.{}", verifier_target_name(name)),
+                vec!["--test", name],
+            ),
         };
         let mut args = row.args[..end].to_vec();
         args.extend(selector);
@@ -101,13 +109,55 @@ fn split(
             if retained.is_empty() {
                 continue;
             }
-            if !args.contains(&"--") {
-                args.push("--");
+            let mut base_args = args.clone();
+            if !base_args.contains(&"--") {
+                base_args.push("--");
             }
             if !selection.exact {
-                args.push("--exact");
+                base_args.push("--exact");
             }
-            args.extend(retained.into_iter().map(leak));
+            if units(&base_args) > ARGUMENT_BUDGET {
+                return Err(format!(
+                    "{}: {suffix} command prefix exceeds the argument budget",
+                    row.id
+                ));
+            }
+            let mut chunks = Vec::new();
+            let mut chunk = base_args.clone();
+            for name in retained {
+                let name = leak(name);
+                if units(&chunk) + name.encode_utf16().count() + 3 > ARGUMENT_BUDGET {
+                    if chunk.len() == base_args.len() {
+                        return Err(format!(
+                            "{}: {suffix} test name exceeds the argument budget",
+                            row.id
+                        ));
+                    }
+                    chunks.push(chunk);
+                    chunk = base_args.clone();
+                }
+                chunk.push(name);
+            }
+            chunks.push(chunk);
+            for (part, args) in chunks.into_iter().enumerate() {
+                let mut selected = row.clone();
+                if !rows.is_empty() || part > 0 {
+                    let suffix = if part == 0 {
+                        suffix.clone()
+                    } else {
+                        format!("{suffix}.{}", part + 1)
+                    };
+                    selected.id = leak(format!("{}.{}", row.id, suffix));
+                }
+                selected.args = args;
+                selected.kind = RowKind::Libtest(crate::rows::Libtest {
+                    package_wide: false,
+                    suites: vec![suite.clone()],
+                    capability: libtest.capability,
+                });
+                rows.push(selected);
+            }
+            continue;
         } else if !excluded.is_empty() {
             args = exclude(&args, &excluded)?;
         }

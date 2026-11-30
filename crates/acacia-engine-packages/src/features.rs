@@ -29,9 +29,6 @@ pub enum CargoFeatureContext {
     /// acacia-cli: its package features forward to every host command it
     /// links, and turn on the package's test-side crates.
     Cli,
-    /// acacia-shader-aot: its package features turn on the crates whose
-    /// shader registries the package bakes.
-    ShaderAot,
     /// acacia-editor-shaders: its package features turn on the packages whose
     /// shaders its build script bakes into the editor's shader library.
     EditorShaders,
@@ -90,7 +87,6 @@ pub(crate) fn features_of(
         | CargoFeatureContext::Run
         | CargoFeatureContext::TestRunner
         | CargoFeatureContext::Cli
-        | CargoFeatureContext::ShaderAot
         | CargoFeatureContext::EditorShaders => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
@@ -123,7 +119,6 @@ fn feature_entries_of(
         CargoFeatureContext::Build => spec.build_feature_entries,
         CargoFeatureContext::TestRunner => spec.test_runner_feature_entries,
         CargoFeatureContext::Cli => spec.cli_feature_entries,
-        CargoFeatureContext::ShaderAot => spec.shader_aot_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
         CargoFeatureContext::Acceptance => spec.acceptance_feature_entries,
@@ -158,7 +153,6 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::Run
         | CargoFeatureContext::TestRunner
         | CargoFeatureContext::Cli
-        | CargoFeatureContext::ShaderAot
         | CargoFeatureContext::EditorShaders
         | CargoFeatureContext::EditorApp
         | CargoFeatureContext::Acceptance => Some(
@@ -193,9 +187,6 @@ fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
         CargoFeatureContext::PlayChild => &["play-backend"],
         CargoFeatureContext::TestRunner => &["build"],
         CargoFeatureContext::Cli => &["build", "run", "test", "lighting"],
-        // The crates the GPU scene tests, benches and examples drive beside
-        // the baked packages; the baking hosts leave them off.
-        CargoFeatureContext::ShaderAot => &["render-tests"],
         CargoFeatureContext::Acceptance => &["harness", "facade"],
         _ => &[],
     }
@@ -305,24 +296,12 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
                 optional: true,
             },
         ],
-        CargoFeatureContext::Build => &[
-            Forward {
-                krate: "acacia-import",
-                context: CargoFeatureContext::Import,
-                optional: false,
-            },
-            Forward {
-                krate: "acacia-shader-aot",
-                context: CargoFeatureContext::ShaderAot,
-                optional: false,
-            },
-        ],
-        // Its build script bakes the selected packages' shaders.
-        CargoFeatureContext::EditorShaders => &[Forward {
-            krate: "acacia-shader-aot",
-            context: CargoFeatureContext::ShaderAot,
+        CargoFeatureContext::Build => &[Forward {
+            krate: "acacia-import",
+            context: CargoFeatureContext::Import,
             optional: false,
         }],
+        CargoFeatureContext::EditorShaders => &[],
         CargoFeatureContext::Acceptance => &[
             Forward {
                 krate: "acacia-runtime",
@@ -382,6 +361,17 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
             .iter()
             .map(|entry| (*entry).to_string()),
     );
+    if matches!(
+        context,
+        CargoFeatureContext::Build
+            | CargoFeatureContext::EditorShaders
+            | CargoFeatureContext::Acceptance
+    ) {
+        entries.extend(shader_provider_feature_entries(spec));
+    }
+    if context == CargoFeatureContext::EditorShaders && spec.crates.contains(&"acacia-shader") {
+        entries.push("dep:acacia-shader".to_string());
+    }
     if context == CargoFeatureContext::EditorApp {
         entries.extend(
             spec.editor_crates
@@ -396,6 +386,28 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
         }
     }
     dedupe_preserving_order(entries)
+}
+
+fn shader_provider_feature_entries(spec: &EnginePackageSpec) -> Vec<String> {
+    spec.crates
+        .iter()
+        .copied()
+        .filter(|krate| {
+            *krate == "acacia-shader-groups"
+                || *krate == "acacia-shader-aot"
+                || krate.ends_with("-shader-aot")
+        })
+        .map(|krate| format!("dep:{krate}"))
+        .collect()
+}
+
+pub(crate) fn shader_provider_crates(
+    spec: &EnginePackageSpec,
+) -> impl Iterator<Item = &'static str> + '_ {
+    spec.crates
+        .iter()
+        .copied()
+        .filter(|krate| *krate != "acacia-shader-aot" && krate.ends_with("-shader-aot"))
 }
 
 /// The plugin name a crate's editor extensions are declared under: its crate

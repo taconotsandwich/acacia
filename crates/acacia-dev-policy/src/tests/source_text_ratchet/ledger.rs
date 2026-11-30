@@ -451,12 +451,36 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "boundary_tests::manifest_has_no_render_window_input_or_gpu_runtime_dependencies",
     ),
     (
+        "crates/acacia-vfx/src/tests/gpu/mod.rs",
+        "gpu::tests::every_entry_point_binds_at_most_four_storage_buffers",
+    ),
+    (
+        "crates/acacia-vfx/src/tests/gpu/mod.rs",
+        "gpu::tests::kernels_expose_the_entry_points_the_runtime_builds",
+    ),
+    (
+        "crates/acacia-vfx/src/tests/gpu/mod.rs",
+        "gpu::tests::wgsl_structs_match_their_rust_layouts",
+    ),
+    (
+        "crates/acacia-vfx/src/tests/render/draw_uniforms.rs",
+        "render::tests::draw_uniforms::every_fragment_entry_point_exists_in_the_shader",
+    ),
+    (
+        "crates/acacia-vfx/src/tests/shader_registry/mod.rs",
+        "shader_registry::tests::every_module_compiles_once_without_defines",
+    ),
+    (
         "crates/acacia-vfx/src/tests/shader_registry/mod.rs",
         "shader_registry::tests::every_registered_variant_validates",
     ),
     (
         "crates/acacia-vfx/src/tests/shader_registry/mod.rs",
         "shader_registry::tests::registry_entries_are_unique",
+    ),
+    (
+        "crates/acacia-vfx/src/tests/shader_registry/mod.rs",
+        "shader_registry::tests::registry_names_the_runtime_packages",
     ),
 ];
 

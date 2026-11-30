@@ -51,6 +51,14 @@ fn fixture() -> (
 }
 
 #[test]
+fn verifier_target_ids_are_kebab_case() {
+    assert_eq!(
+        verifier_target_name("tween_camera_allocations"),
+        "tween-camera-allocations"
+    );
+}
+
+#[test]
 fn long_exclusions_keep_all_uncovered_cases_targets_and_harness_options() {
     let (row, inventory, excluded) = fixture();
     let all = excluded.values().flatten().cloned().collect();
@@ -89,6 +97,85 @@ fn long_exclusions_keep_all_uncovered_cases_targets_and_harness_options() {
         assert_eq!(
             selected.runner_kind().is_none(),
             matches!(suite.target, CargoTestTarget::DocTests(_))
+        );
+    }
+}
+
+#[test]
+fn long_retained_integration_cases_are_partitioned_exactly() {
+    let (row, mut inventory, excluded) = fixture();
+    let excluded_names = excluded
+        .values()
+        .flatten()
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let retained = (0..500)
+        .map(|index| {
+            format!(
+                "cpu::reference_case_{index:04}_with_an_uncovered_name_long_enough_to_require_partitioning"
+            )
+        })
+        .collect::<Vec<_>>();
+    let target = inventory
+        .packages
+        .get_mut("acacia-shader-aot")
+        .unwrap()
+        .targets
+        .iter_mut()
+        .find(|target| target.kind == InventoryKind::IntegrationTest)
+        .unwrap();
+    let target_name = target.name.clone();
+    let cases = excluded_names
+        .iter()
+        .chain(&retained)
+        .cloned()
+        .collect::<Vec<_>>();
+    target.ungated_tests = cases
+        .iter()
+        .cloned()
+        .map(|name| ModuleTest {
+            name,
+            gate: None,
+            ignored: false,
+        })
+        .collect();
+    let rows = bounded(row, &inventory, &excluded, &excluded_names).unwrap();
+    let integration_rows = rows
+        .iter()
+        .filter(|row| {
+            matches!(
+                &row.kind,
+                RowKind::Libtest(libtest)
+                    if libtest.suites.iter().any(|suite| {
+                        matches!(
+                            &suite.target,
+                            CargoTestTarget::IntegrationTest(name) if name == &target_name
+                        )
+                    })
+            )
+        })
+        .collect::<Vec<_>>();
+    assert!(integration_rows.len() > 1);
+    for name in cases {
+        let test = ModuleTest {
+            name: name.clone(),
+            gate: None,
+            ignored: false,
+        };
+        let selected = integration_rows
+            .iter()
+            .filter(|row| {
+                runs_test(
+                    &command_selection(&row.args).unwrap(),
+                    &BTreeSet::new(),
+                    &test,
+                )
+            })
+            .count();
+        assert_eq!(
+            selected,
+            if excluded_names.contains(&name) { 0 } else { 1 },
+            "{name} must run in exactly one partition unless a named GPU step owns it"
         );
     }
 }

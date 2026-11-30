@@ -183,6 +183,7 @@ _lint-runtime *args:
         -p acacia-render3d \
         -p acacia-rendering-shader-aot \
         -p acacia-rendering2d-shader-aot \
+        -p acacia-rendering3d-shader-aot \
         -p acacia-rendering3d-ffi \
         -p acacia-rendering3d-import \
         -p acacia-rhi \
@@ -317,21 +318,24 @@ _lint-runtime *args:
         --features acacia-shader/authoring \
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \
-        --features acacia-shader-aot/acacia-rendering \
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
         --features acacia-terrain/source \
         --features acacia-terrain/terrain2d \
+        --features acacia-terrain2d-shader-aot/acacia-lighting2d \
         --features acacia-terrain3d-ffi/authoring \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
+        --features acacia-tilemap-shader-aot/acacia-tilemap3d \
         --features acacia-tween/dimension-3d \
         --features acacia-tween-ffi/dimension-3d \
         --features acacia-tween/profiler \
         --features acacia-ui-paint/shader-authoring \
         --features acacia-video-fixtures/generator \
+        --features acacia-vfx-shader-aot/acacia-particles2d \
+        --features acacia-vfx-shader-aot/acacia-particles3d \
         --features acacia/acacia-audio \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \

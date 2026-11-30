@@ -1,18 +1,20 @@
 use std::collections::BTreeSet;
 
-use super::SHADER_GROUPS;
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 use acacia_shader_test_support::{set_names, variant_count};
 
 fn registries() -> Vec<CrateRegistry> {
-    acacia_shader_test_support::registries(SHADER_GROUPS)
+    let mut registry = ShaderRegistry::default();
+    super::register(&mut registry);
+    registry.registries
 }
 
 fn select(packages: &[&str]) -> Vec<CrateRegistry> {
-    let mut groups = acacia_rendering_shader_aot::SHADER_GROUPS.to_vec();
-    groups.extend_from_slice(acacia_rendering2d_shader_aot::SHADER_GROUPS);
-    groups.extend_from_slice(SHADER_GROUPS);
-    acacia_shader_test_support::selected_registries(&groups, packages)
+    let mut registry = ShaderRegistry::default();
+    acacia_rendering_shader_aot::register(&mut registry);
+    acacia_rendering2d_shader_aot::register(&mut registry);
+    super::register(&mut registry);
+    acacia_shader_aot::player_shader_registries(&registry.groups, packages)
 }
 
 #[test]

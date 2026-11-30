@@ -1,15 +1,24 @@
+#[cfg(feature = "acacia-rendering")]
+#[path = "package_shaders.rs"]
+mod package_shaders;
+
 fn main() {
+    #[cfg(feature = "acacia-rendering")]
     bake_editor_shader_library();
 }
 
 // The viewports and the play backend render on the device the editor
 // presents with, which runs the target's native backend or wgpu, whichever
 // the editor was launched on, so the library holds both backends' artifacts.
+#[cfg(feature = "acacia-rendering")]
 fn bake_editor_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorShaders,
     );
-    let registries = acacia_shader_aot::player_shader_registries(&enabled_packages);
+    let mut registry = acacia_shader_groups::ShaderRegistry::default();
+    package_shaders::register(&mut registry);
+    let registries =
+        acacia_shader_aot::player_shader_registries(&registry.groups, &enabled_packages);
     let backends = acacia_shader_aot::ShaderBackend::tool_backends_for_target_os(
         &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
     );

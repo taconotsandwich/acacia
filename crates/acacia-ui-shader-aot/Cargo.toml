@@ -13,6 +13,31 @@ acacia-ui-paint = { path = "../acacia-ui-paint", features = ["shader-authoring"]
 [lints]
 workspace = true
 
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
 [dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-image = { path = "../acacia-image" }
+acacia-import-support = { path = "../acacia-import-support", features = ["texture"] }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-ui = { path = "../acacia-ui", features = ["test-support"] }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-ui-draw = { path = "../acacia-ui-draw" }
+acacia-ui-mount = { path = "../acacia-ui-mount" }
+acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }
+acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-window = { path = "../acacia-window" }
+glam.workspace = true
+pollster.workspace = true

@@ -7,15 +7,45 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+acacia-tilemap3d = [
+    "dep:acacia-light3d",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-post",
+    "dep:acacia-render3d",
+    "acacia-tilemap/render-3d",
+]
+
 [dependencies]
+acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"], optional = true }
+acacia-material = { path = "../acacia-material", features = ["shader-authoring"], optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"], optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["shader-authoring"] }
 
 [lints]
 workspace = true
 
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["acacia-tilemap3d"]
+
 [dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
-acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
 acacia-rendering2d-shader-aot = { path = "../acacia-rendering2d-shader-aot" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+glam.workspace = true
+pollster.workspace = true

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use acacia_shader_groups::ShaderGroup;
+use acacia_shader_groups::{ShaderGroup, ShaderRegistry};
 
 pub const SHADER_GROUPS: &[ShaderGroup] = &[
     ShaderGroup {
@@ -20,3 +20,10 @@ pub const SHADER_GROUPS: &[ShaderGroup] = &[
         sets: acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
     },
 ];
+
+pub fn register(registry: &mut ShaderRegistry) {
+    registry
+        .registries
+        .push(("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS));
+    registry.groups.extend_from_slice(SHADER_GROUPS);
+}

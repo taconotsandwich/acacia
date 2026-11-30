@@ -32,7 +32,7 @@ const METAL_BINDING_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
 
 #[test]
 fn empty_metal_library_is_baked_and_round_trips() {
-    let registries = crate::player_shader_registries::<&str>(&[]);
+    let registries: [acacia_shader_groups::CrateRegistry; 0] = [];
     assert!(registries.is_empty());
 
     for backends in [
@@ -340,23 +340,4 @@ fn metal_library_contains_only_metal_artifact() {
     let abi = acacia_rhi_metal::decode_metal_backend_abi(&metal.artifact.backend_abi).unwrap();
     assert_eq!(abi.shader.entry_points.len(), 1);
     assert_eq!(abi.shader.entry_points[0].extension.bindings.len(), 1);
-}
-
-#[test]
-#[ignore = "invokes the Apple Metal toolchain for the complete engine corpus"]
-#[cfg(target_os = "macos")]
-fn engine_metal_library_covers_the_validated_corpus() {
-    let report = crate::validate_engine_corpus().unwrap();
-    let library = build_engine_shader_library(&[ShaderBackend::Metal]).unwrap();
-    assert_eq!(library.len(), report.total_variants);
-    assert!(
-        library
-            .iter()
-            .all(|(_, package)| package.artifact(BackendId::METAL).is_some())
-    );
-    let encoded = library.encode().unwrap();
-    assert_eq!(
-        ShaderLibrary::decode(&encoded).unwrap().len(),
-        library.len()
-    );
 }

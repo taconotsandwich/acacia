@@ -4,13 +4,18 @@
 #![forbid(unsafe_code)]
 
 use acacia_shader::ShaderVariantSet;
-use acacia_shader_groups::ShaderGroup;
+use acacia_shader_groups::{ShaderGroup, ShaderRegistry};
 
 pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
     name: "acacia-water",
     requires: &[&["acacia-water"]],
     sets: VARIANT_SETS,
 }];
+
+pub fn register(registry: &mut ShaderRegistry) {
+    registry.registries.push(("acacia-water", VARIANT_SETS));
+    registry.groups.extend_from_slice(SHADER_GROUPS);
+}
 
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     ShaderVariantSet {

@@ -43,6 +43,8 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
 
+const INTEGRATION_TARGET_BIN_LANE_PACKAGES: &[&str] = &["acacia-acceptance"];
+
 /// Rows whose tests run a bin that starts another package's bin from beside
 /// itself, by row: they hold that bin's lane as well as their own.
 pub const ROW_BIN_LANES: &[(&str, &str)] = &[(
@@ -252,7 +254,14 @@ impl Row {
                     BIN_LANES
                         .iter()
                         .filter(|(package, _)| {
-                            libtest.suites.iter().any(|suite| suite.package == *package)
+                            libtest.suites.iter().any(|suite| {
+                                suite.package == *package
+                                    && (!INTEGRATION_TARGET_BIN_LANE_PACKAGES.contains(package)
+                                        || matches!(
+                                            suite.target,
+                                            CargoTestTarget::IntegrationTest(_)
+                                        ))
+                            })
                         })
                         .map(|&(_, lane)| lane),
                 );

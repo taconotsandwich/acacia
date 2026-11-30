@@ -35,7 +35,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }

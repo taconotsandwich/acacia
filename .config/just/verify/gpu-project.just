@@ -73,7 +73,7 @@ gpu-runtime-present:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-ui-pixels:
-    cargo test -p acacia-shader-aot --test integration --locked -- ui_pixels::
+    cargo test -p acacia-ui-shader-aot --test integration --locked -- ui_pixels::
 
 # UI isolated layer render graph contracts
 [private, group("gpu")]

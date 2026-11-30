@@ -29,7 +29,8 @@ use acacia_gpu::{
 use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec3, Vec4};
 
 use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
@@ -59,7 +60,9 @@ const MULTISCATTERING_ROWS: [u32; 4] = [0, 10, 21, 31];
 fn app(gpu: &GpuDevice) -> App {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
     // The sky is captured into the light crate's image-based lighting.
-    let mut registries = player_shader_registries(&["acacia-environment3d"]);
+    let mut registry = ShaderRegistry::default();
+    acacia_environment3d_shader_aot::register(&mut registry);
+    let mut registries = registry.registries;
     registries.push((
         "acacia-light3d",
         acacia_light3d::shader_registry::VARIANT_SETS,

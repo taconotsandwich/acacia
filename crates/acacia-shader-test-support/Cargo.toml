@@ -5,17 +5,23 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-render = { path = "../acacia-render" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-rhi-ash = { path = "../acacia-rhi-ash", features = ["authoring"] }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
 naga = { version = "=30.0.1", features = ["wgsl-in"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-
-[dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
 
 [lints]
 workspace = true

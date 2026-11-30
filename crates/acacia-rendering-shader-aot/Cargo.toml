@@ -14,6 +14,16 @@ acacia-shader-groups = { path = "../acacia-shader-groups" }
 [lints]
 workspace = true
 
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
 [dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-rendering"] }
+acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+pollster.workspace = true

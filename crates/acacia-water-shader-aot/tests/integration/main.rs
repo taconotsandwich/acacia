@@ -1,15 +1,18 @@
 use std::collections::BTreeSet;
 
-use acacia_shader_aot::CrateRegistry;
+use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 use acacia_shader_test_support::{set_names, variant_count};
-use acacia_water_shader_aot::SHADER_GROUPS;
 
 fn registries() -> Vec<CrateRegistry> {
-    acacia_shader_test_support::registries(SHADER_GROUPS)
+    let mut registry = ShaderRegistry::default();
+    acacia_water_shader_aot::register(&mut registry);
+    registry.registries
 }
 
 fn select(packages: &[&str]) -> Vec<CrateRegistry> {
-    acacia_shader_test_support::selected_registries(SHADER_GROUPS, packages)
+    let mut registry = ShaderRegistry::default();
+    acacia_water_shader_aot::register(&mut registry);
+    acacia_shader_aot::player_shader_registries(&registry.groups, packages)
 }
 
 #[test]
@@ -42,3 +45,5 @@ fn water_selects_its_cascades_scene_copy_and_surface_without_other_draw_shaders(
     );
     assert_eq!(variant_count(&registries), 4);
 }
+
+mod metal_abi;

@@ -5,7 +5,7 @@
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-lighting-indirect:
-    cargo test -p acacia-shader-aot --test integration --locked -- lighting::indirect::
+    cargo test -p acacia-environment3d-shader-aot --test integration --locked -- lighting::indirect::
 
 # Area, sphere, spot and sun lights on PBR surfaces against their integrated light, and the clusters
 [private, group("gpu")]
@@ -14,7 +14,7 @@ gpu-lighting-indirect:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-lighting-direct:
-    cargo test -p acacia-shader-aot --test integration --locked -- lighting::direct::
+    cargo test -p acacia-environment3d-shader-aot --test integration --locked -- lighting::direct::
 
 # material texture instance ownership and reload contract
 [private, group("gpu")]

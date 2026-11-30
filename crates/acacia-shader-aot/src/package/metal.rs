@@ -84,7 +84,17 @@ pub(super) fn compile_metal_variants(
         .collect())
 }
 
+#[cfg(any(test, feature = "test-support"))]
+pub fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+    emit_variant_inner(variant)
+}
+
+#[cfg(not(any(test, feature = "test-support")))]
 fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+    emit_variant_inner(variant)
+}
+
+fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
     let mut module = variant.module.clone();
     let symbol_prefix = format!("ac_{:016x}_", variant.entries[0].id.namespace());
     for (_, function) in module.functions.iter_mut() {

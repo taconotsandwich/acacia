@@ -1,0 +1,18 @@
+mod auto_exposure;
+mod emission;
+#[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
+mod lighting;
+mod motion_blur;
+mod motion_vectors;
+mod pipeline_cache;
+#[path = "../../../acacia-shader-test-support/src/fixtures/readback.rs"]
+mod readback;
+mod render3d_bindings;
+mod render3d_lights;
+mod scene_fixture;
+mod static_instances;
+mod temporal_aa;
+mod temporal_views;
+#[path = "../../../acacia-shader-test-support/src/fixtures/uniform_sky.rs"]
+mod uniform_sky;
+mod volumetric_fog;

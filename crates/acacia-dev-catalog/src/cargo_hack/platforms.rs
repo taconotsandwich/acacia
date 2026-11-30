@@ -94,6 +94,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-project"
         | "acacia-rendering-shader-aot"
         | "acacia-rendering2d-shader-aot"
+        | "acacia-rendering3d-shader-aot"
         | "acacia-rendering2d-editor"
         | "acacia-rendering3d-editor"
         | "acacia-rendering-editor"

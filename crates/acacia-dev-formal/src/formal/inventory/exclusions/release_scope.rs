@@ -79,6 +79,13 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio example `output_switch` is excluded from correctness evidence because the manual switch plays a tone through every listed output device, which needs real hardware and an ear for the result.",
     },
     ExclusionRow {
+        package: "acacia-acceptance",
+        target: "acacia-acceptance",
+        target_kind: "bin",
+        target_class: "binary",
+        rationale: "acacia-acceptance binary `acacia-acceptance` is excluded from libtest correctness evidence because its custom main drives the reviewed scenario harness and exits on its result; Cargo test only compiles the binary and runs zero libtest cases.",
+    },
+    ExclusionRow {
         package: "acacia-boot-linkcheck",
         target: "acacia-runtime-desktop-probe",
         target_kind: "bin",
@@ -142,11 +149,11 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-play-child example `controlled-play-child` is excluded from libtest correctness evidence because it is the controlled-clock Play child of the project frame comparison; editor.controlled-play-child-fixture builds it and gpu.project-frames drives it through an editor session's Play and compares its frames with the built player's, while Cargo test does not execute this example main.",
     },
     ExclusionRow {
-        package: "acacia-shader-aot",
+        package: "acacia-build",
         target: "bake_player_library",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-shader-aot example `bake_player_library` is excluded as a producer of player shader artifacts; runtime GPU oracles execute the baked library and supply correctness evidence.",
+        rationale: "acacia-build example `bake_player_library` is excluded as a producer of player shader artifacts; runtime GPU oracles execute the baked library and supply correctness evidence.",
     },
     ExclusionRow {
         package: "acacia-shader-aot",

@@ -56,7 +56,6 @@ fn facade_probe_spec() -> EnginePackageSpec {
         import_cli_feature_entries: &[],
         test_runner_feature_entries: &[],
         cli_feature_entries: &[],
-        shader_aot_feature_entries: &[],
         editor_app_feature_entries: &[],
         facade_feature_entries: &[],
         acceptance_feature_entries: &[],
