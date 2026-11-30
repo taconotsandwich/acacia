@@ -24,7 +24,6 @@ thread_local! {
 
 impl EditorTestHost {
     pub(super) fn open(root: &Path, fixture: &str) -> Result<Self, TestFailure> {
-        crate::initialize_editor_registry();
         let source = validate_fixture(root, fixture)?;
         let project = tempfile::Builder::new()
             .prefix("acacia-editor-test-")

@@ -456,15 +456,11 @@ impl RuntimePlayBackend {
     }
 }
 
-#[cfg(any(test, feature = "project-tests"))]
+#[cfg(test)]
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        #[cfg(test)]
         let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        #[cfg(not(test))]
-        let registry = acacia_editor_protocol::EditorRegistry::default();
-        #[cfg(test)]
         tests::register(&mut registry);
         acacia_editor_protocol::install_editor_registry(registry);
     });
