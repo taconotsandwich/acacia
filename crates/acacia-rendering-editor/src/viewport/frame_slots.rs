@@ -153,24 +153,23 @@ impl SharedSlots {
         &self.consumer
     }
 
-    /// Hand the session back every slot the Game View no longer shows or
-    /// samples, then publish the newest frame of `ring` above `shown` and
-    /// return its sequence, or `None` while there is none.
+    /// Publish the newest frame of `ring` above `shown` and return its
+    /// sequence, or `None` while there is none, then hand the session back
+    /// every slot the Game View no longer shows or samples. The frame shown
+    /// before goes back as soon as it is spare, so the Game View holds one
+    /// slot between frames and the session always has one to draw into.
     pub(super) fn publish_newest(
         &mut self,
         ring: &FrameRing,
         shown: u64,
     ) -> Result<Option<u64>, GpuError> {
-        let mut index = 0;
-        while index < self.held.len() {
-            let slot = self.held[index];
-            if self.producer.is_spare(slot)? {
-                ring.release_slot(slot);
-                self.held.swap_remove(index);
-            } else {
-                index += 1;
-            }
-        }
+        let published = self.claim_newest(ring, shown)?;
+        self.hand_back_spare(ring)?;
+        Ok(published)
+    }
+
+    /// Publish the newest frame of `ring` above `shown` in its slot.
+    fn claim_newest(&mut self, ring: &FrameRing, shown: u64) -> Result<Option<u64>, GpuError> {
         let Some((slot, sequence)) = ring.claim_read(shown) else {
             return Ok(None);
         };
@@ -191,5 +190,21 @@ impl SharedSlots {
                 Err(error)
             }
         }
+    }
+
+    /// Hand the session back every slot the Game View no longer shows or
+    /// samples.
+    fn hand_back_spare(&mut self, ring: &FrameRing) -> Result<(), GpuError> {
+        let mut index = 0;
+        while index < self.held.len() {
+            let slot = self.held[index];
+            if self.producer.is_spare(slot)? {
+                ring.release_slot(slot);
+                self.held.swap_remove(index);
+            } else {
+                index += 1;
+            }
+        }
+        Ok(())
     }
 }

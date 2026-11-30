@@ -20,6 +20,24 @@ use std::{
 /// tenth of a second is a hitch anyone working in the editor can see.
 const SLOW_OPERATION: Duration = Duration::from_millis(100);
 
+/// The clock the session thread's operations are timed by. A test can drive it by
+/// hand, so whether an operation counts as slow does not hang on how loaded the
+/// machine running the test is.
+fn now() -> Instant {
+    #[cfg(test)]
+    if let Some(now) = TEST_CLOCK.get() {
+        return now;
+    }
+    Instant::now()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The time a test set on this thread's clock, when the test drives it.
+    pub(super) static TEST_CLOCK: std::cell::Cell<Option<Instant>> =
+        const { std::cell::Cell::new(None) };
+}
+
 /// What a session shows other threads about its invocations, so they can be
 /// observed and cancelled while the session thread is busy. The session thread
 /// posts each run after each step; a cancellation set here reaches the run at
@@ -69,9 +87,9 @@ impl Board {
         operation: &str,
         run: impl FnOnce() -> T,
     ) -> T {
-        let started = Instant::now();
+        let started = now();
         let value = run();
-        let elapsed = started.elapsed();
+        let elapsed = now().duration_since(started);
         if elapsed >= SLOW_OPERATION {
             self.events().push(
                 "operation.slow",
