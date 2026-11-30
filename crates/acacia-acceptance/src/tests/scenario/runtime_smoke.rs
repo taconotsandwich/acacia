@@ -11,6 +11,7 @@ const STARTUP_WORLD: &str = "assets/worlds/main.acacia";
 
 #[test]
 fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
+    crate::initialize_editor_registry();
     let (plan, recorded) =
         plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata());
     let mut scope = ScenarioScope::default();

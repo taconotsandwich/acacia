@@ -4,6 +4,7 @@ use acacia_editor_host::live_routes::{game_view_send_input, game_view_send_text}
 
 #[test]
 fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {
+    crate::initialize_editor_registry();
     let backend = Backend::default();
     let inputs = backend.inputs();
     let mut session = session(backend);

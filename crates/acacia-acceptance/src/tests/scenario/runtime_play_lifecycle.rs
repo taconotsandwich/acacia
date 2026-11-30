@@ -37,6 +37,7 @@ enum LifecycleState {
 
 #[test]
 fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
+    crate::initialize_editor_registry();
     let (mut scope, recorded) = installed_shared_scope();
     let source_identity = scope.plan().fixture().clone();
     let authored_source = read_and_parse(&source_identity.source_path.join(WORLD_PATH));

@@ -196,6 +196,7 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
 
 #[test]
 fn every_builtin_asset_field_displays_nil_as_none_with_asset_metadata() {
+    crate::initialize_editor_registry();
     let manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();
     let mut checked = 0;
     for descriptor in &manifest.components {

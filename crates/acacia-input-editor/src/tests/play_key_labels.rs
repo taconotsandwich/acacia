@@ -6,6 +6,7 @@ use acacia_input::injection::{InputQueue, PendingInput};
 
 #[test]
 fn editor_labels_reach_play_start_layout_changes_and_restart() {
+    crate::initialize_editor_registry();
     let backend = Backend::default();
     let inputs = backend.inputs();
     let thread = SessionThread::spawn(move || session(backend)).unwrap();

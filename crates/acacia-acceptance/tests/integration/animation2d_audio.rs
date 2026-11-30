@@ -7,6 +7,7 @@ use acacia_node::create_node;
 
 #[test]
 fn project_2d_engine_packages_expose_managed_component_probes() {
+    crate::initialize_editor_registry();
     const ANIMATOR_2D_KIND: u32 = 36;
     const TRANSFORM_2D_KIND: u32 = 53;
     const AUDIO_SOURCE_2D_KIND: u32 = 54;

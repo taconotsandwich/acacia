@@ -28,6 +28,7 @@ fn build_pipeline_build_checks_project_state_instead_of_missing_its_route() {
 }
 
 fn resolve_control_route_json(line: &str) -> Result<ControlRoute, String> {
+    crate::initialize_editor_registry();
     let request =
         acacia_editor_protocol::decode_request(line).map_err(|error| error.to_string())?;
     resolve_control_route(&request)
@@ -83,6 +84,7 @@ fn registry_resolves_live_host_override_and_missing_routes() {
 
 #[test]
 fn visible_project_window_routes_are_intercepted_by_typed_host_bindings() {
+    crate::initialize_editor_registry();
     for (api_name, expected) in [
         (
             api::LAUNCHER_LAUNCHER_OPEN_PROJECT,

@@ -3,6 +3,7 @@ use crate::test_support::editor_events::Recorder;
 use acacia_editor::test_play_backend::{Backend, session};
 
 fn editor() -> Rc<RefCell<EditorSession>> {
+    crate::initialize_editor_registry();
     Rc::new(RefCell::new(session(Backend::default())))
 }
 

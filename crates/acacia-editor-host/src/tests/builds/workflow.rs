@@ -4,6 +4,7 @@ use crate::render_coordinator::RenderCoordinator;
 fn render() -> RenderCoordinator {
     use crate::render_coordinator::VisibleRenderers;
     use crate::test_support::world_view::TestWorldView;
+    crate::initialize_editor_registry();
     RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(TestWorldView::new(1, 1)),
@@ -200,6 +201,7 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
     use acacia_editor::session::{ScriptChangePolicy, ScriptReloadState};
     use acacia_editor::test_play_backend::{Backend, session};
 
+    crate::initialize_editor_registry();
     for (policy, locked, expected) in [
         (
             ScriptChangePolicy::ReloadAndContinue,

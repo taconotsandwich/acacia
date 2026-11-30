@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 
 #[test]
 fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
+    crate::initialize_editor_registry();
     let (completed, completion) = mpsc::channel();
     let caller = std::thread::spawn(move || {
         validate_queries();

@@ -19,6 +19,7 @@ fn is_image_path_matches_supported_extensions() {
 
 #[test]
 fn decodes_image_asset_into_a_clamped_thumbnail() {
+    crate::initialize_editor_registry();
     let project = unique_temp_dir();
     let dir = project.join("assets").join("textures");
     std::fs::create_dir_all(&dir).unwrap();
@@ -50,6 +51,7 @@ fn decodes_image_asset_into_a_clamped_thumbnail() {
 
 #[test]
 fn missing_image_source_falls_back_to_placeholder() {
+    crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "id2",
@@ -64,6 +66,7 @@ fn missing_image_source_falls_back_to_placeholder() {
 
 #[test]
 fn placeholder_is_square_for_any_kind() {
+    crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
     for kind in [
         "acacia.mesh.mesh",
@@ -93,6 +96,7 @@ const STRIPES: acacia_editor::package::ThumbnailDecoder =
 
 #[test]
 fn a_package_decoder_previews_the_assets_it_claims() {
+    crate::initialize_editor_registry();
     let project = unique_temp_dir();
     let dir = project.join("assets").join("stripes");
     std::fs::create_dir_all(&dir).unwrap();
@@ -126,6 +130,7 @@ fn a_package_decoder_previews_the_assets_it_claims() {
 
 #[test]
 fn a_claimed_asset_without_its_source_falls_back_to_placeholder() {
+    crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new(
         "stripe2",
@@ -140,6 +145,7 @@ fn a_claimed_asset_without_its_source_falls_back_to_placeholder() {
 
 #[test]
 fn cached_render_wins_over_a_model_placeholder() {
+    crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
     let asset = AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
         .with_import_action_sha256("fp1");
@@ -161,6 +167,7 @@ fn cached_render_wins_over_a_model_placeholder() {
 
 #[test]
 fn a_reimport_action_sha256_change_misses_the_stale_render() {
+    crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
     cache.insert_render("model-1", "fp1", solid_swatch_sized([1, 2, 3, 255], 96));
 
