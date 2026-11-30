@@ -12,6 +12,7 @@ fn controller(backend: Backend) -> PlayPresentation {
 }
 
 fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentation {
+    crate::initialize_editor_registry();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(TestWorldView::new(1, 1)),

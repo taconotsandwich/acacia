@@ -6,6 +6,7 @@ use acacia_editor::test_play_backend::{Backend, session};
 
 #[test]
 fn label_updates_do_not_wait_for_a_busy_editor_session() {
+    crate::initialize_editor_registry();
     let thread = SessionThread::spawn(|| session(Backend::default())).unwrap();
     let handle = thread.handle();
     let busy = handle.clone();
@@ -95,6 +96,7 @@ impl acacia_editor::play::PlayModeBackend for ReloadBackend {
 
 #[test]
 fn reload_resends_labels_before_the_child_can_run() {
+    crate::initialize_editor_registry();
     let backend = ReloadBackend::default();
     let trace = backend.trace.clone();
     let mut session = session(backend);

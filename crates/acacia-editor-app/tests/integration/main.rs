@@ -24,6 +24,19 @@ use viewport::ViewportRenderer;
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 240;
 
+fn initialize_editor_registry() {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+        acacia_editor_app::register(&mut registry);
+        acacia_rendering2d_editor::register(&mut registry);
+        acacia_rendering3d_editor::register(&mut registry);
+        acacia_rendering_editor::register(&mut registry);
+        acacia_ui_editor::register(&mut registry);
+        acacia_editor_protocol::install_editor_registry(registry);
+    });
+}
+
 // A camera plus a box whose mesh/material do not exist on disk. The renderer must
 // not replace this with fake geometry; it should remain an unresolved renderable.
 const CUBE_SCENE: &str = r#"[node_file]
@@ -357,6 +370,7 @@ importer_id = "ui-document"
 
 #[test]
 fn editor_viewport_renders_screen_space_overlay_pixels() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping editor UI overlay render test: no GPU adapter available");
@@ -386,6 +400,7 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
 
 #[test]
 fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping editor screen-space camera UI render test: no GPU adapter available");
@@ -417,6 +432,7 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
 
 #[test]
 fn editor_viewport_renders_world_space_ui_pixels() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping editor world-space UI render test: no GPU adapter available");
@@ -448,6 +464,7 @@ fn editor_viewport_renders_world_space_ui_pixels() {
 
 #[test]
 fn empty_world_renders_clear_plus_ground_grid() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport clear test: no GPU adapter available");
@@ -478,6 +495,7 @@ fn empty_world_renders_clear_plus_ground_grid() {
 
 #[test]
 fn missing_mesh_world_does_not_fake_geometry() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport missing-mesh test: no GPU adapter available");
@@ -501,6 +519,7 @@ fn missing_mesh_world_does_not_fake_geometry() {
 
 #[test]
 fn camera_move_changes_frame() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport camera test: no GPU adapter available");
@@ -524,6 +543,7 @@ fn camera_move_changes_frame() {
 
 #[test]
 fn reload_world_replaces_geometry() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport reload test: no GPU adapter available");
@@ -543,6 +563,7 @@ fn reload_world_replaces_geometry() {
 
 #[test]
 fn reload_world_does_not_accumulate_entities() {
+    initialize_editor_registry();
     // GPU-independent: entity tracking happens regardless of an adapter.
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     renderer.set_world(&cube_world()).expect("load cube world");
@@ -563,6 +584,7 @@ fn reload_world_does_not_accumulate_entities() {
 
 #[test]
 fn reload_world_preserves_editor_camera() {
+    initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport reload-camera test: no GPU adapter available");

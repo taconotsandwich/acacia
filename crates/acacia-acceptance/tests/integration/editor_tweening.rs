@@ -5,6 +5,7 @@ use acacia_editor_runtime::{RuntimePlayBackend, test_support::write_test_manifes
 
 #[test]
 fn scripting_play_app_registers_tween_runtime() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-tweening"], "");
     let mut app = RuntimePlayBackend::build_scripting_app();

@@ -168,6 +168,7 @@ fn a_domain_that_cannot_answer_says_why_and_the_session_carries_on() {
 /// world, because the world is not in this process.
 #[test]
 fn the_editor_inspects_a_session_running_in_another_process() {
+    crate::entry::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
     let world = minimal_world();
     let mut state = EditorState::default();

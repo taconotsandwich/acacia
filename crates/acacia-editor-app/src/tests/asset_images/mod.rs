@@ -29,6 +29,7 @@ const TILES: &str = r#"<html><body>
 
 /// A live session with no project open.
 fn session(temp: &tempfile::TempDir) -> SessionThread {
+    crate::initialize_editor_registry();
     let recents = temp.path().join("recent-projects.toml");
     SessionThread::spawn_services(move || {
         let (_, logs) = acacia_console::LogCollector::channel();

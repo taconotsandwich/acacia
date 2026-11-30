@@ -26,6 +26,7 @@ fn the_first_game_texture_replaces_the_edit_preview_without_a_tab_switch_after_c
 }
 
 fn replace_preview(generation: u64) {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(16, 16);
     if !renderer.gpu_ready() {
         return;

@@ -6,6 +6,7 @@ fn play_snapshot_overlay_preserves_geometry() {
     use acacia_editor::session::overlay_live_transforms;
     use acacia_editor_runtime::RuntimePlayBackend;
 
+    crate::initialize_editor_registry();
     // Run the real play runtime, snapshot its live world (the physics tier drops
     // render components, so the snapshot has no meshes), then overlay those live
     // transforms onto the authored world. The authored render components must
@@ -69,6 +70,7 @@ fn play_overlay_applies_live_transform() {
 
 #[test]
 fn execute_command_runs_builtins_on_preview_world() {
+    crate::initialize_editor_registry();
     // GPU-independent: the console registry runs against the world regardless of
     // an adapter, so this exercises the command path even in headless CI.
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
@@ -92,6 +94,7 @@ fn execute_command_runs_builtins_on_preview_world() {
 
 #[test]
 fn resize_changes_readback_dimensions() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport resize test: no GPU adapter available");

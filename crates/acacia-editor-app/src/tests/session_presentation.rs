@@ -45,6 +45,7 @@ fn watched(handle: &SessionHandle) -> Arc<Wakes> {
     wakes
 }
 fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::LogCollectorSender) {
+    crate::initialize_editor_registry();
     let recents = temp.path().join("recent-projects.toml");
     let (logs, receiver) = acacia_console::LogCollector::channel();
     let thread = SessionThread::spawn_services(move || {

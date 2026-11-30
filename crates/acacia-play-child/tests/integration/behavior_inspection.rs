@@ -28,6 +28,7 @@ fn play_child() -> PathBuf {
 
 #[test]
 fn the_compiled_child_answers_for_the_behavior_domain() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
     let mut backend = IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT)
         .expect("the compiled child must spawn");

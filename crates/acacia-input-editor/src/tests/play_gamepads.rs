@@ -109,6 +109,7 @@ fn gamepad_inputs(inputs: &Mutex<Vec<PlayInput>>) -> Vec<(u32, String, PlayGamep
 
 #[test]
 fn a_pad_that_disconnects_lets_go_of_what_it_held_in_the_game() {
+    crate::initialize_editor_registry();
     let backend = Backend::default();
     let inputs = backend.inputs();
     let mut session = session(backend);

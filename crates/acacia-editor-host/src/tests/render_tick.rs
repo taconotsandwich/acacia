@@ -3,8 +3,15 @@ use crate::render_coordinator::{VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers
 use crate::test_support::world_view::TestWorldView;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
-use acacia_editor::test_play_backend::{Backend, session};
+use acacia_editor::test_play_backend::Backend;
 use std::sync::atomic::Ordering;
+
+fn session(
+    backend: impl acacia_editor::play::PlayModeBackend + Send + 'static,
+) -> acacia_editor::session::EditorSession {
+    crate::initialize_editor_registry();
+    acacia_editor::test_play_backend::session(backend)
+}
 
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(

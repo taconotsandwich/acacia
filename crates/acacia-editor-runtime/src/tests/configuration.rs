@@ -4,6 +4,7 @@ use super::*;
 /// where it would otherwise run the project without its audio.
 #[test]
 fn play_refuses_a_project_package_this_build_lacks() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-audio"], "");
     let mut app = RuntimePlayBackend::build_scripting_app();

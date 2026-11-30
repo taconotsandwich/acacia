@@ -76,6 +76,7 @@ fn a_failed_enter_keeps_its_play_error_beside_the_cleanup_text() {
 }
 
 fn viewport() -> PlayViewport {
+    crate::initialize_editor_registry();
     PlayViewport {
         width: 64,
         height: 64,

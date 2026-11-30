@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn play_app_frames_complete_assets_with_loaded_dependencies() {
+    crate::initialize_editor_registry();
     use acacia_loader::{
         AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, Compression, GroupDescriptor,
         GroupId, HandleState,

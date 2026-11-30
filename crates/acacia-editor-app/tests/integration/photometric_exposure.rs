@@ -349,6 +349,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
 }
 
 fn capture_frames(specs: &[FrameSpec]) -> Option<Vec<Vec<u8>>> {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(FRAME_WIDTH, FRAME_HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping photometric exposure render test: no GPU adapter available");

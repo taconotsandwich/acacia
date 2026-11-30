@@ -48,6 +48,7 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
 /// reads them by, `Mouse/Button4` and `Mouse/Button5`.
 #[test]
 fn back_button_reaches_the_child_as_button4() {
+    crate::initialize_editor_registry();
     use acacia_editor::play::{PlayInput, PlayViewport};
     let backend = acacia_editor::test_play_backend::Backend::default();
     let inputs = std::sync::Arc::clone(&backend.inputs);

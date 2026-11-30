@@ -71,6 +71,7 @@ fn provider(
     extensions: &[&str],
     order: i32,
 ) -> AssetPreviewProvider {
+    crate::initialize_editor_registry();
     AssetPreviewProvider {
         id: id.to_owned(),
         display_name: id.to_owned(),
