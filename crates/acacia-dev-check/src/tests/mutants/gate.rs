@@ -80,6 +80,7 @@ fn summary_names_all_outcomes_and_missed_report() {
     };
     assert_eq!(
         summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
-        "==> Mutation outcomes: 7 caught, 1 missed, 2 timeout, 3 unviable, score 70.00%; target/mutants/game/mutants.out/missed.txt"
+        "==> Mutation outcomes: 7 caught, 1 missed, 2 timeout, 3 unviable, score 70.00%; \
+         target/mutants/game/mutants.out/missed.txt"
     );
 }
