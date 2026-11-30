@@ -110,9 +110,12 @@ environment.
 Each environment step writes
 `target/acacia-dev/evidence/acceptance-<environment>.ndjson`, or
 `acceptance-platform-<target>.ndjson` for the platform steps, and deletes
-the old file first. The `acacia-acceptance` binary reads them:
+the old file first. The `acacia-acceptance` binary reads them. The steps
+run it with the local tools (FFmpeg among them) on the path; by hand, load
+them first in a bash shell from the checkout root:
 
 ```bash
+. .config/just/local-env && acacia_local_env "$PWD"
 cargo run -p acacia-acceptance --locked -- partition automated/<environment>[/<target>] <evidence file>
 cargo run -p acacia-acceptance --locked -- catalog <evidence file>...
 cargo run -p acacia-acceptance --locked -- summary <output json>
