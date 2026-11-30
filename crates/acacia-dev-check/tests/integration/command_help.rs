@@ -9,6 +9,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["check", "toolchain"],
             vec!["mutants"],
             vec!["mutants", "diff"],
+            vec!["mutants", "package"],
             vec!["mutants", "render"],
             vec!["mutants", "sweep"],
         ],

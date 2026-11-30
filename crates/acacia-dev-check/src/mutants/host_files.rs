@@ -23,7 +23,17 @@ pub(super) fn cargo_command(template: &Command, subcommand: &str) -> Command {
 }
 
 pub(super) fn metadata(template: &Command) -> Result<Metadata, String> {
-    let output = cargo_command(template, "metadata")
+    read_metadata(cargo_command(template, "metadata"))
+}
+
+pub(super) fn metadata_at(root: &Path) -> Result<Metadata, String> {
+    let mut command = Command::new("cargo");
+    command.current_dir(root).arg("metadata");
+    read_metadata(command)
+}
+
+fn read_metadata(mut command: Command) -> Result<Metadata, String> {
+    let output = command
         .args(["--locked", "--no-deps", "--format-version", "1"])
         .output()
         .map_err(|error| format!("inspect mutation workspace: {error}"))?;
@@ -67,6 +77,26 @@ pub(super) fn packages<'a>(metadata: &'a Metadata, changed: Option<&[PathBuf]>) 
     members
         .into_iter()
         .filter(|package| owners.contains(&package.id))
+        .collect()
+}
+
+pub(super) fn package_names(metadata: &Metadata, changed: Option<&[PathBuf]>) -> Vec<String> {
+    packages(metadata, changed)
+        .into_iter()
+        .map(|package| package.name.to_string())
+        .collect()
+}
+
+pub(super) fn named_packages<'a>(metadata: &'a Metadata, names: &[String]) -> Result<Vec<&'a Package>, String> {
+    names
+        .iter()
+        .map(|name| {
+            metadata
+                .packages
+                .iter()
+                .find(|package| metadata.workspace_members.contains(&package.id) && package.name.as_str() == name)
+                .ok_or_else(|| format!("mutation package {name} is missing from the snapshot"))
+        })
         .collect()
 }
 

@@ -17,7 +17,13 @@ fn dep_info_reads_escaped_spaces_continuations_and_drops_target_and_external_sou
         .replace(' ', &format!("{escaped_space} "));
     let continuation = [escaped_space, char::from(10)].into_iter().collect::<String>();
     let contents = format!(
-        "target/libfixture.rmeta: source{escaped_space} file.rs {continuation}other.rs target/generated.rs asset.txt {external}"
+        concat!(
+            "target/libfixture.rmeta: source{escaped_space} file.rs {continuation}",
+            "other.rs target/generated.rs asset.txt {external}"
+        ),
+        escaped_space = escaped_space,
+        continuation = continuation,
+        external = external,
     );
     assert_eq!(
         parse_dep_info(&root, &contents).unwrap(),

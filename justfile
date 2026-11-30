@@ -2,6 +2,11 @@ set positional-arguments
 
 import ".config/just/environment.just"
 
+# Host tiers: every tier whose steps build for the host itself; each step has exactly one.
+host-tiers := "any host dev-only-host macos linux windows net ui"
+# Cross tiers: steps whose tests cross-build inside them; the test tools always skip these.
+cross-tiers := "web no-std ios android"
+
 # Fetch commit-verified C++ Git tags into vendor/ and pinned .NET SDK, Chrome for Testing, Node and jq into the local/ shared by worktrees; sources or tools picks one.
 [group("build")]
 vendor *args:
