@@ -1,6 +1,6 @@
 ---
 name: acacia-ci
-description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle and health routine. Use when submitting or checking CI runs, reading CI evidence, or asked for CI status.
+description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle. Use when submitting or checking CI runs, reading CI evidence, or asked for CI status.
 ---
 
 # The shared local CI
@@ -120,10 +120,3 @@ running; `just ci drain` waits for all of them.
 | `just ci image <local-image>` | Publishes the worker, KDE and Android images by digest. |
 | `just ci drain` | Moves every submitted run forward until it is retained and cleaned. |
 | `just ci stage ...` | Staging deployments. |
-
-- **Health routine**, at integration time or when asked for CI status:
-  1. List the latest run per tier and its outcome.
-  2. Classify every red with the acacia-red skill.
-  3. Open one lane per real red. A red with no lane is a red nobody owns.
-- Before removing any worktree, copy the evidence its runs or checks left
-  in its `target/`. `git worktree remove` deletes ignored files.
