@@ -60,6 +60,8 @@ coverage *args: (local-ready "jq")
     not_covered=$(not_in_report "${tiers[@]}" "${cross_skips[@]}" "${filters[@]}")
     # Only the chosen test steps build instrumented, through --env: the check
     # itself, its generators, probes and producers build as they always do.
+    # Producers that stage the import worker beside the steps' test
+    # executables locate them through ACACIA_CHECK_STEP_ENV.
     coverage_env=$(
         set -e
         export CARGO_TARGET_DIR="$PWD/target/coverage"

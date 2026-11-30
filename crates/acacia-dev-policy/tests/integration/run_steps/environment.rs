@@ -198,28 +198,45 @@ read:
     );
 }
 
+/// A producer that stages files beside the chosen steps' test executables
+/// builds them as the steps do, from the variables as one JSON object.
 #[test]
-fn step_variables_reach_the_chosen_steps_and_not_their_producers() {
+fn step_variables_reach_the_chosen_steps_and_their_producers_only_as_one_object() {
     let catalog = Catalog::new();
     fs::write(
         catalog.root().join("justfile"),
         r#"[group("setup")]
 [metadata("id=setup.made", "timeout=30", "host=any")]
 made:
-    @printf '%s\n' "${STEP_VALUE-unset}" > "$RUN_STEPS_STATE/made"
+    @printf '%s|%s\n' "${STEP_VALUE-unset}" "${ACACIA_CHECK_STEP_ENV-unset}" > "$RUN_STEPS_STATE/made"
 
 [group("env")]
 [metadata("id=env.test", "timeout=30", "host=any")]
 test: made
-    @printf '%s\n' "${STEP_VALUE-unset}" > "$RUN_STEPS_STATE/test"
+    @printf '%s|%s\n' "${STEP_VALUE-unset}" "${ACACIA_CHECK_STEP_ENV-unset}" > "$RUN_STEPS_STATE/test"
 "#,
     )
     .unwrap();
-    let output = catalog.run(&["check", "env", "--env", "STEP_VALUE=first", "--env=STEP_VALUE=a=b c"]);
+    let output = catalog.run(&[
+        "check",
+        "env",
+        "--env",
+        "STEP_VALUE=first",
+        "--env=STEP_VALUE=a=b c",
+        "--env",
+        "OTHER=\"quoted\"",
+    ]);
     assert_exit(&output, 0);
     assert_eq!(ran(&output), ["setup.made", "env.test"]);
-    assert_eq!(catalog.state("made").as_deref(), Some("unset\n"));
-    assert_eq!(catalog.state("test").as_deref(), Some("a=b c\n"));
+    assert_eq!(
+        catalog.state("made").as_deref(),
+        Some("unset|{\"STEP_VALUE\":\"a=b c\",\"OTHER\":\"\\\"quoted\\\"\"}\n")
+    );
+    assert_eq!(catalog.state("test").as_deref(), Some("a=b c|unset\n"));
+
+    let output = catalog.run(&["check", "env"]);
+    assert_exit(&output, 0);
+    assert_eq!(catalog.state("made").as_deref(), Some("unset|unset\n"));
 }
 
 #[test]

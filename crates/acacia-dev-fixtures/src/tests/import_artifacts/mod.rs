@@ -14,8 +14,8 @@ fn staged_source(directory: &Path) -> PathBuf {
     source
 }
 
-fn host_command_arguments(command: &Command) -> Vec<String> {
-    let environment = command
+fn command_environment(command: &Command) -> Vec<(String, Option<String>)> {
+    command
         .get_envs()
         .map(|(key, value)| {
             (
@@ -23,8 +23,11 @@ fn host_command_arguments(command: &Command) -> Vec<String> {
                 value.map(|value| value.to_string_lossy().into_owned()),
             )
         })
-        .collect::<Vec<_>>();
-    assert_eq!(environment, [("CARGO_BUILD_TARGET".to_owned(), None)]);
+        .collect()
+}
+
+fn host_command_arguments(command: &Command) -> Vec<String> {
+    assert_eq!(command_environment(command), [("CARGO_BUILD_TARGET".to_owned(), None)]);
     assert_eq!(command.get_current_dir(), Some(Path::new("/workspace")));
     command
         .get_args()
@@ -37,7 +40,12 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
     let commands = CORECLR_LIBTEST_HOSTS
         .iter()
         .map(|&(package, hosts)| {
-            host_command_arguments(&locate_coreclr_libtest_hosts(Path::new("/workspace"), package, hosts))
+            host_command_arguments(&locate_coreclr_libtest_hosts(
+                Path::new("/workspace"),
+                &BTreeMap::new(),
+                package,
+                hosts,
+            ))
         })
         .collect::<Vec<_>>();
     assert_eq!(
@@ -65,7 +73,7 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
     );
 
     assert_eq!(
-        host_command_arguments(&locate_build_libtest_hosts(Path::new("/workspace"))),
+        host_command_arguments(&locate_build_libtest_hosts(Path::new("/workspace"), &BTreeMap::new())),
         [
             "test",
             "-p",
@@ -82,6 +90,47 @@ fn the_locate_command_builds_the_libtest_hosts_for_the_host() {
         ),
         ("lib", true)
     );
+}
+
+#[test]
+fn the_locate_command_builds_the_hosts_under_the_chosen_steps_variables() {
+    let step_env = parse_step_environment(
+        r#"{"CARGO_TARGET_DIR":"/workspace/target/coverage","CARGO_BUILD_TARGET":"wasm32-unknown-unknown"}"#,
+    )
+    .unwrap();
+    let expected = [
+        ("CARGO_BUILD_TARGET".to_owned(), None),
+        (
+            "CARGO_TARGET_DIR".to_owned(),
+            Some("/workspace/target/coverage".to_owned()),
+        ),
+    ];
+    assert_eq!(
+        command_environment(&locate_build_libtest_hosts(Path::new("/workspace"), &step_env)),
+        expected
+    );
+    for &(package, hosts) in CORECLR_LIBTEST_HOSTS {
+        assert_eq!(
+            command_environment(&locate_coreclr_libtest_hosts(
+                Path::new("/workspace"),
+                &step_env,
+                package,
+                hosts,
+            )),
+            expected
+        );
+    }
+}
+
+#[test]
+fn the_chosen_steps_variables_are_one_json_object_of_strings() {
+    for json in ["", "[]", r#"{"CARGO_TARGET_DIR":1}"#] {
+        let error = parse_step_environment(json).unwrap_err();
+        assert!(
+            error.starts_with("ACACIA_CHECK_STEP_ENV is not a JSON object of strings: "),
+            "{error}"
+        );
+    }
 }
 
 #[test]

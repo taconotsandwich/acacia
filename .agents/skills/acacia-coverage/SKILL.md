@@ -42,11 +42,13 @@ dev-profile debug info off, and clears earlier coverage data with
 `cargo llvm-cov clean --workspace`. It hands that environment to the
 selected test steps alone, through `just check --env`: their producers,
 the probes and the check itself build and run as in a plain `just check`,
-so they are neither measured nor rebuilt instrumented. The selected steps'
-test executables stay after the run, for the report. The reports are
-written even when steps fail. The exit status is the run's first, then the
-reports'. A selection `just plan` refuses ends the recipe before it cleans
-anything.
+so they are neither measured nor rebuilt instrumented. A producer that
+stages the import worker beside the steps' test executables finds them in
+`target/coverage`, through the JSON copy described in acacia-check. The
+selected steps' test executables stay after the run, for the report. The
+reports are written even when steps fail. The exit status is the run's
+first, then the reports'. A selection `just plan` refuses ends the recipe
+before it cleans anything.
 
 `dotnet` passes the collector to the selected `dotnet test` steps the same
 way, as MSBuild environment properties: `VSTestCollect`, `VSTestSetting`

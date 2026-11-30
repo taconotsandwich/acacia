@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -20,6 +20,10 @@ pub const IMPORT_FIXTURE_WORKER_BUILD_ARGS: &[&str] = &[
     "--features",
     "import-worker-fixtures",
 ];
+
+// A check run with --env hands its producers the chosen steps' variables as
+// one JSON object, such as coverage's target folder and instrumentation.
+const STEP_ENV: &str = "ACACIA_CHECK_STEP_ENV";
 
 const CORECLR_FIXTURE_LABEL: &str = "CoreCLR import fixture worker";
 const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
@@ -57,9 +61,10 @@ const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifa
 pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("coreclr-import-fixture", &args)?;
     let root = acacia_dev_support::workspace_root()?;
+    let step_env = step_environment()?;
     let mut directories = BTreeSet::new();
     for &(package, hosts) in CORECLR_LIBTEST_HOSTS {
-        let mut command = locate_coreclr_libtest_hosts(&root, package, hosts);
+        let mut command = locate_coreclr_libtest_hosts(&root, &step_env, package, hosts);
         directories.extend(libtest_host_directories(
             &coreclr_libtest_host_artifacts(hosts),
             &mut command,
@@ -71,7 +76,7 @@ pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String>
 pub fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("build-import-fixture", &args)?;
     let root = acacia_dev_support::workspace_root()?;
-    let mut command = locate_build_libtest_hosts(&root);
+    let mut command = locate_build_libtest_hosts(&root, &step_environment()?);
     let directories = libtest_host_directories(&BUILD_LIBTEST_HOST_ARTIFACTS, &mut command)?;
     publish_worker_siblings(BUILD_FIXTURE_LABEL, &root.join(IMPORT_FIXTURE_WORKER), &directories)
 }
@@ -109,18 +114,39 @@ fn libtest_host_directories(
     Ok(directories)
 }
 
-// Cargo, not this harness, decides where a libtest host lands; removing the
-// target, as the shared Just environment policy does for the executing
-// steps, makes it answer for the exact directory those steps will
-// run from.
-fn host_cargo_test(root: &Path) -> Command {
+fn step_environment() -> Result<BTreeMap<String, String>, String> {
+    match std::env::var(STEP_ENV) {
+        Ok(json) => parse_step_environment(&json),
+        Err(std::env::VarError::NotPresent) => Ok(BTreeMap::new()),
+        Err(error) => Err(format!("{STEP_ENV}: {error}")),
+    }
+}
+
+fn parse_step_environment(json: &str) -> Result<BTreeMap<String, String>, String> {
+    serde_json::from_str(json).map_err(|error| format!("{STEP_ENV} is not a JSON object of strings: {error}"))
+}
+
+// Cargo, not this harness, decides where a libtest host lands. Building under
+// the chosen steps' variables and without the target, as the shared Just
+// environment policy runs the executing steps, makes it answer for the exact
+// directory those steps will run from.
+fn host_cargo_test(root: &Path, step_env: &BTreeMap<String, String>) -> Command {
     let mut command = Command::new("cargo");
-    command.current_dir(root).env_remove("CARGO_BUILD_TARGET").arg("test");
+    command
+        .current_dir(root)
+        .envs(step_env)
+        .env_remove("CARGO_BUILD_TARGET")
+        .arg("test");
     command
 }
 
-fn locate_coreclr_libtest_hosts(root: &Path, package: &str, hosts: &[&str]) -> Command {
-    let mut command = host_cargo_test(root);
+fn locate_coreclr_libtest_hosts(
+    root: &Path,
+    step_env: &BTreeMap<String, String>,
+    package: &str,
+    hosts: &[&str],
+) -> Command {
+    let mut command = host_cargo_test(root, step_env);
     command.args(["-p", package]);
     for &host in hosts {
         command.args(["--test", host]);
@@ -129,8 +155,8 @@ fn locate_coreclr_libtest_hosts(root: &Path, package: &str, hosts: &[&str]) -> C
     command
 }
 
-fn locate_build_libtest_hosts(root: &Path) -> Command {
-    let mut command = host_cargo_test(root);
+fn locate_build_libtest_hosts(root: &Path, step_env: &BTreeMap<String, String>) -> Command {
+    let mut command = host_cargo_test(root, step_env);
     command.args([
         "-p",
         "acacia-build",

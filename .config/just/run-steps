@@ -25,10 +25,13 @@
 # --timeout gives every selected step that timeout instead of its own. --env
 # sets a variable for the chosen steps only, the last value of a name winning:
 # they run as if it were in run-steps' environment, under their own env and
-# unset. Producers, catalog generators, probes and run-steps itself do not see
-# it. A check removes the test executables of each build group, and each build
-# folder, once all its steps have ended, see run-steps-exec; the test
-# executables of a step given --env are the caller's and stay.
+# unset. Catalog generators, probes and run-steps itself do not see it. A
+# producer sees the variables only as one JSON object in ACACIA_CHECK_STEP_ENV,
+# so one that stages files beside the chosen steps' test executables can build
+# them as the steps do. A check removes the test executables of each build
+# group, and each build folder, once all its steps have ended, see
+# run-steps-exec; the test executables of a step given --env are the caller's
+# and stay.
 #
 # A step is a marked recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -387,8 +390,9 @@ def script($justfile; $root; $dev_check; $env):
 
 def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
 
-# $env goes to the steps in $chosen, an object of their ids. Their lists stay
-# empty when it is set, so their test executables stay.
+# $env goes to the steps in $chosen, an object of their ids, and to their
+# producers as one JSON object in ACACIA_CHECK_STEP_ENV. The chosen steps'
+# lists stay empty when it is set, so their test executables stay.
 def bash_arrays($justfile; $root; $dev_check; $env; $chosen):
   ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
   | ([.[] | units] | unique) as $groups
@@ -397,7 +401,8 @@ def bash_arrays($justfile; $root; $dev_check; $env; $chosen):
     array("ids"; .id), array("timeouts"; .timeout), array("probes"; .probe | join(" ")),
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
     array("optionals"; .optional),
-    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check; if $chosen[.id] then $env else {} end)),
+    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check;
+      if $chosen[.id] then $env elif $env == {} then {} else {ACACIA_CHECK_STEP_ENV: ($env | tojson)} end)),
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
     array("lists"; if .list == null or ($chosen[.id] and $env != {}) then "" else list_script($root) end),
     "group_keys=(\($groups | map(@sh) | join(" ")))",
