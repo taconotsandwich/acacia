@@ -12,6 +12,7 @@ use glam::Vec4;
 
 #[test]
 fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(32, 32);
     assert!(
         renderer.gpu_ready(),

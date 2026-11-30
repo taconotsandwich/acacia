@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 #[cfg(feature = "acacia-environment3d")]
 #[test]
 fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

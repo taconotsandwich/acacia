@@ -9,6 +9,7 @@ use acacia_timeline_editor::project::timeline_add_track;
 
 #[test]
 fn timeline_edit_rejects_non_timeline_asset() {
+    crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();

@@ -9,6 +9,7 @@ use acacia_rendering_editor::viewport::test_support::capture::convergence::stabl
 
 #[test]
 fn capture_finishes_the_temporal_frames_its_view_requests() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -46,6 +47,7 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
 
 #[test]
 fn default_3d_temporal_aa_yields_to_an_authored_aa_choice() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -75,6 +77,7 @@ fn default_3d_temporal_aa_yields_to_an_authored_aa_choice() {
 
 #[test]
 fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

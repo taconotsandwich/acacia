@@ -6,6 +6,7 @@ use acacia_node::{NodeComponentRegistry, create_node};
 
 #[test]
 fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-ui"], "");
     let mut app = RuntimePlayBackend::build_app();
@@ -42,6 +43,7 @@ fn enter_without_persistence_package_does_not_install_persistence() {
 
 #[test]
 fn project_2d_engine_packages_register_sprite_runtime() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("acacia.toml"),
@@ -82,6 +84,7 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
 
 #[test]
 fn project_tilemap_package_registers_tilemap_runtime() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("acacia.toml"),
@@ -106,6 +109,7 @@ enabled = ["acacia-tilemap"]
 
 #[test]
 fn project_2d_engine_packages_expose_managed_component_probes() {
+    crate::initialize_editor_registry();
     const ANIMATOR_2D_KIND: u32 = 36;
     const TRANSFORM_2D_KIND: u32 = 53;
     const AUDIO_SOURCE_2D_KIND: u32 = 54;
@@ -172,6 +176,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
 
 #[test]
 fn play_apps_register_render3d_descriptors() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-rendering3d"], "");
 

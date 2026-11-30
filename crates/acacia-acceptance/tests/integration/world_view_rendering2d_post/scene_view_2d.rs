@@ -6,6 +6,7 @@ use acacia_rendering_editor::viewport::test_support::scene_view_2d::square_and_b
 /// matches it.
 #[test]
 fn a_2d_only_project_with_post_effects_tone_maps_its_2d_layer() {
+    crate::initialize_editor_registry();
     let Some((square, background)) = square_and_background(&["acacia-rendering2d", "acacia-post"])
     else {
         return;

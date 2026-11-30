@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 #[test]
 fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -49,6 +50,7 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
 
 #[test]
 fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -95,6 +97,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
 
 #[test]
 fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
         acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
@@ -138,6 +141,7 @@ fn editor_2d_grid_draws_world_axes() {
 
 #[test]
 fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let entity = r.app.world.spawn();
     r.app.world.add_component(
@@ -170,6 +174,7 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
 /// view is up, and the 3D rig stays where it was.
 #[test]
 fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     r.set_view_mode(ViewportViewMode::D2);
     let start_eye = r.editor_camera.eye();
@@ -197,6 +202,7 @@ fn chosen_2d_mode_navigates_in_2d_in_an_empty_scene() {
 
 #[test]
 fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let mut camera_node = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     camera_node.components.insert(
@@ -215,6 +221,7 @@ fn viewport_defaults_to_2d_for_2d_only_loaded_world_until_user_selects_mode() {
 
 #[test]
 fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(256, 256);
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(

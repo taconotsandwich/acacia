@@ -43,6 +43,7 @@ fn tick_game_view(
 
 #[test]
 fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
+    crate::initialize_editor_registry();
     let (render, _, setup, observed) =
         render_showing_game_view(|_, _, game| game.observe(|view| view.debug_stats()));
     if !gpu_ready_or_skip(setup.game_view_ready) {
@@ -73,6 +74,7 @@ fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
 
 #[test]
 fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
+    crate::initialize_editor_registry();
     let (render, published, setup, ()) = render_showing_game_view(|_, _, _| ());
     if !gpu_ready_or_skip(setup.game_view_ready) {
         return;

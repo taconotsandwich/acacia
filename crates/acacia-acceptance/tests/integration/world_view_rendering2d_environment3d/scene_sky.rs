@@ -9,6 +9,7 @@ use acacia_rendering_editor::viewport::test_support::scene_sky::render_settled;
 
 #[test]
 fn the_scene_view_draws_the_scenes_cubemap_sky() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

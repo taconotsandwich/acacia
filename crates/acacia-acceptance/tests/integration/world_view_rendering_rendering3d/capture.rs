@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 
 #[test]
 fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(64, 64);
     assert!(
         renderer.gpu_ready(),
@@ -76,6 +77,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
 /// stays out of the editor frame.
 #[test]
 fn editor_frame_renders_only_the_editor_camera() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -154,6 +156,7 @@ impl acacia_render::RenderFeature for FailedRenderFeature {
 
 #[test]
 fn capture_and_target_rendering_report_graph_errors_and_recover() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -233,6 +236,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
 
 #[test]
 fn gpu_target_rendering_does_not_start_cpu_readback() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

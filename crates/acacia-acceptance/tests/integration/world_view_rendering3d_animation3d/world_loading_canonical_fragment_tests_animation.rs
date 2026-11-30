@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 #[test]
 fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
+    crate::initialize_editor_registry();
     const FRAGMENT_ROOT_SOURCE_ID: u128 = 0x910;
     const CONTROLLER_SOURCE_ID: u128 = 0x901;
     const MESH_SOURCE_ID: u128 = 0x902;

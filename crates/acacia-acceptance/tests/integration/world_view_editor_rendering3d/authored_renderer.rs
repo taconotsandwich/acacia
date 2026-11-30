@@ -4,6 +4,7 @@ use acacia_render::config::compile_authored_renderer;
 #[cfg(feature = "acacia-editor")]
 #[test]
 fn editor_default_3d_renderer_document_compiles() {
+    crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("project");
     let mut state = acacia_editor::state::EditorState::default();

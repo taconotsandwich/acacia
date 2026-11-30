@@ -10,6 +10,7 @@ use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
 
 #[test]
 fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
+    crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let markup = "<html><body><panel>ready</panel></body></html>";
     let document_id = AssetId::new();

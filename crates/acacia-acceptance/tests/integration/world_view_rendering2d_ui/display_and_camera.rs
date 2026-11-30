@@ -6,6 +6,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 
 #[test]
 fn viewport_renderer_enables_screen_camera_authoring_preview() {
+    crate::initialize_editor_registry();
     let r = ViewportRenderer::new(1280, 720);
 
     assert!(
@@ -19,6 +20,7 @@ fn viewport_renderer_enables_screen_camera_authoring_preview() {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let camera = r.app.world.spawn();
     r.app.world.add_component(
@@ -59,6 +61,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let camera = r.app.world.spawn();
     r.app.world.add_component(

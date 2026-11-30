@@ -8,6 +8,7 @@ use glam::Vec3;
 // would cover the orange markers in the rasterized preview.
 #[test]
 fn preview_markers_rasterize_and_reloading_the_world_replaces_them() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };

@@ -14,6 +14,7 @@ use glam::Vec2;
 
 #[test]
 fn pick_2d_tilemap_occupied_cell_returns_node() {
+    crate::initialize_editor_registry();
     // 4x4 grid of 16px tiles, ppu 100 -> 0.16 world units per tile -> the
     // map spans [0, 0.64] in both axes from its origin at (-0.32, -0.32),
     // i.e. centered on the origin. The centre pixel maps to world (0, 0),
@@ -40,6 +41,7 @@ fn pick_2d_tilemap_occupied_cell_returns_node() {
 
 #[test]
 fn pick_2d_tilemap_empty_cell_inside_aabb_misses() {
+    crate::initialize_editor_registry();
     // Occupied cell (0, 0) only. The centre pixel maps to cell (2, 2),
     // which is empty though well inside the layer AABB -> miss.
     let mut r = ViewportRenderer::new(256, 256);
@@ -66,6 +68,7 @@ fn pick_2d_tilemap_empty_cell_inside_aabb_misses() {
 
 #[test]
 fn pick_2d_tilemap_far_edge_cells_hit() {
+    crate::initialize_editor_registry();
     // Occupy the last row/column cell (3, 3): its world AABB is
     // [0.16, 0.32] in both axes. Its centre (0.24, 0.24) must hit, while
     // a point just past the map's far edge (0.33, 0.33) must miss.
@@ -95,6 +98,7 @@ fn pick_2d_tilemap_far_edge_cells_hit() {
 
 #[test]
 fn pick_2d_tilemap_below_left_of_origin_misses() {
+    crate::initialize_editor_registry();
     // Exercise the negative-local guard: a point left/below the origin
     // must never wrap into a valid cell. Occupy everything so only the
     // guard (not emptiness) can produce the miss.
@@ -127,6 +131,7 @@ fn pick_2d_tilemap_below_left_of_origin_misses() {
 
 #[test]
 fn pick_2d_tilemap_hits_a_tile_written_below_cell_zero() {
+    crate::initialize_editor_registry();
     // Writing cell (-1, -1) grows the bounds below cell (0, 0), so the
     // point below-left of the origin that the guard above rejects now lands
     // on that occupied cell, while cell (-2, -2) stays outside the bounds.
@@ -152,6 +157,7 @@ fn pick_2d_tilemap_hits_a_tile_written_below_cell_zero() {
 
 #[test]
 fn pick_2d_tilemap_unhydrated_all_none_never_hits() {
+    crate::initialize_editor_registry();
     // An unhydrated map (all-None tiles, as `Tilemap::empty` produces)
     // must not steal picks anywhere inside its AABB.
     let mut r = ViewportRenderer::new(256, 256);
@@ -172,6 +178,7 @@ fn pick_2d_tilemap_unhydrated_all_none_never_hits() {
 
 #[test]
 fn pick_2d_higher_layer_empty_cell_falls_through_to_lower() {
+    crate::initialize_editor_registry();
     // The dogfood scenario: a top-layer tilemap whose clicked cell is empty
     // must fall through to a lower tilemap whose cell at that spot is
     // occupied. Both maps are centred on the origin; the centre pixel lands
@@ -223,6 +230,7 @@ fn pick_2d_higher_layer_empty_cell_falls_through_to_lower() {
 
 #[test]
 fn pick_2d_isometric_cell_centers_resolve_to_their_cell() {
+    crate::initialize_editor_registry();
     // Cell-precise iso picking: a click on a cell's diamond centre selects
     // that cell only when it is occupied; an empty cell centre misses even
     // though it sits well inside the layer's axis-aligned AABB (the old
@@ -266,6 +274,7 @@ fn pick_2d_isometric_cell_centers_resolve_to_their_cell() {
 
 #[test]
 fn pick_2d_isometric_diamond_neighbor_does_not_steal_click() {
+    crate::initialize_editor_registry();
     // Regression: the AABB fallback let a click inside an occupied cell's
     // diamond — but inside a *bounding-box neighbour's* AABB — resolve to
     // the wrong layer/cell. Here only cell (2, 1) is occupied. A point just
@@ -310,6 +319,7 @@ fn pick_2d_isometric_diamond_neighbor_does_not_steal_click() {
 
 #[test]
 fn pick_2d_isometric_empty_diamond_falls_through_to_lower_layer() {
+    crate::initialize_editor_registry();
     // The dogfood scenario in iso form: an upper iso layer whose clicked
     // diamond is empty must fall through to a lower iso layer occupied at
     // that same cell, instead of the upper layer's AABB stealing the pick.
@@ -348,6 +358,7 @@ fn pick_2d_isometric_empty_diamond_falls_through_to_lower_layer() {
 
 #[test]
 fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
 
     // Tilemap on layer 0, centered on origin.

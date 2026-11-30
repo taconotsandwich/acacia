@@ -16,6 +16,7 @@ fn at_origin() -> GlobalTransform3D {
 
 #[test]
 fn authoring_guides_are_emitted_as_a_transparent_overlay() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(64, 64);
     let light = renderer.app_mut().world.spawn();
     renderer.app_mut().world.add_component(light, at_origin());
@@ -42,6 +43,7 @@ fn presented(renderer: &mut ViewportRenderer) -> Option<PublishedSurface> {
 
 #[test]
 fn device_loss_keeps_the_last_presented_frame_shown_instead_of_black() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(2, 1);
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
@@ -74,6 +76,7 @@ fn device_loss_keeps_the_last_presented_frame_shown_instead_of_black() {
 
 #[test]
 fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
+    crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(40, 20);
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;

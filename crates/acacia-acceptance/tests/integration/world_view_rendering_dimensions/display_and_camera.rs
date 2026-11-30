@@ -2,6 +2,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 
 #[test]
 fn runtime_camera_status_ignores_cameras_inactive_in_the_hierarchy() {
+    crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(1280, 720);
     let camera2d = r.app.world.spawn();
     r.app.world.add_component(

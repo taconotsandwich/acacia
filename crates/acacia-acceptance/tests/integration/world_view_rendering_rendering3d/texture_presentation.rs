@@ -8,6 +8,7 @@ use acacia_rendering_editor::viewport::test_support::texture_presentation::read_
 
 #[test]
 fn the_presented_texture_shows_the_pixels_a_capture_reads() {
+    crate::initialize_editor_registry();
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -76,6 +77,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
 
 #[test]
 fn presented_frames_are_never_read_back() {
+    crate::initialize_editor_registry();
     const FRAMES: u64 = 8;
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;

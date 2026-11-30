@@ -10,6 +10,7 @@ use glam::Vec2;
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-tilemap"))]
 #[test]
 fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
+    crate::initialize_editor_registry();
     use acacia_tilemap::{RectInt, TileCell, TileData, TileDef, Tilemap2D, Tileset};
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
